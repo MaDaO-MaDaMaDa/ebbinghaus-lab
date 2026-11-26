@@ -244,43 +244,85 @@
               </linearGradient>
 
               <style>
-                .draw-line {
-                  stroke-dasharray: 450;
-                  stroke-dashoffset: 450;
-                  animation: draw 1.1s cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
-                }
-                .delay-1 { animation-delay: 0.7s; }
-                .delay-2 { animation-delay: 1.4s; }
-                .delay-3 { animation-delay: 2.1s; }
-                .delay-4 { animation-delay: 2.8s; }
-                .delay-5 { animation-delay: 3.5s; }
-                .delay-6 { animation-delay: 4.2s; }
-
-                .fade-in {
+                .draw-solid {
                   opacity: 0;
-                  animation: fadeIn 0.4s ease forwards;
+                  stroke-dasharray: var(--len);
+                  stroke-dashoffset: var(--len);
+                  animation: drawPath var(--dur) cubic-bezier(0.25, 0.8, 0.25, 1) var(--delay) forwards;
                 }
-                .delay-fade-1 { animation-delay: 0.6s; }
-                .delay-fade-2 { animation-delay: 1.3s; }
-                .delay-fade-3 { animation-delay: 2.0s; }
-                .delay-fade-4 { animation-delay: 2.7s; }
-                .delay-fade-5 { animation-delay: 3.4s; }
-                .delay-fade-6 { animation-delay: 4.1s; }
+                .draw-mask-up {
+                  opacity: 0;
+                  stroke-dasharray: var(--len);
+                  stroke-dashoffset: var(--len);
+                  animation: drawPath var(--dur) cubic-bezier(0.2, 0.9, 0.3, 1) var(--delay) forwards;
+                }
+                .draw-mask-dotted {
+                  opacity: 0;
+                  stroke-dasharray: var(--len);
+                  stroke-dashoffset: var(--len);
+                  animation: drawPath var(--dur) ease-out var(--delay) forwards;
+                }
+                .dot-pop {
+                  opacity: 0;
+                  transform: scale(0);
+                  animation:
+                    dotAppear 0.22s cubic-bezier(0.34, 1.56, 0.64, 1) var(--delay) forwards,
+                    pulse-dot 2s ease-in-out calc(var(--delay) + 0.22s) infinite;
+                }
 
-                @keyframes draw {
-                  to { stroke-dashoffset: 0; }
+                @keyframes drawPath {
+                  0% { opacity: 1; stroke-dashoffset: var(--len); }
+                  100% { opacity: 1; stroke-dashoffset: 0; }
                 }
-                @keyframes fadeIn {
-                  to { opacity: 1; }
+                @keyframes dotAppear {
+                  0% { opacity: 0; transform: scale(0); }
+                  100% { opacity: 1; transform: scale(1); }
                 }
                 @keyframes pulse-dot {
                   0%, 100% { transform: scale(1); opacity: 1; }
-                  50% { transform: scale(1.45); opacity: 0.55; }
-                }
-                .dot-animate {
-                  animation: pulse-dot 2s infinite;
+                  50% { transform: scale(1.4); opacity: 0.6; }
                 }
               </style>
+
+              <!-- Vertical Dashed Line Reveal Masks (bottom -> top) -->
+              <mask id="mask-v1" maskUnits="userSpaceOnUse" x="0" y="0" width="950" height="535">
+                <path class="draw-mask-up" d="M 158 301.6 L 158 20" fill="none" stroke="white" stroke-width="12" stroke-linecap="butt" style="--len: 286; --dur: 0.26s; --delay: 0.57s;" />
+              </mask>
+              <mask id="mask-v2" maskUnits="userSpaceOnUse" x="0" y="0" width="950" height="535">
+                <path class="draw-mask-up" d="M 240 240.0 L 240 20" fill="none" stroke="white" stroke-width="12" stroke-linecap="butt" style="--len: 224; --dur: 0.24s; --delay: 1.39s;" />
+              </mask>
+              <mask id="mask-v3" maskUnits="userSpaceOnUse" x="0" y="0" width="950" height="535">
+                <path class="draw-mask-up" d="M 345 196.0 L 345 20" fill="none" stroke="white" stroke-width="12" stroke-linecap="butt" style="--len: 180; --dur: 0.22s; --delay: 2.17s;" />
+              </mask>
+              <mask id="mask-v4" maskUnits="userSpaceOnUse" x="0" y="0" width="950" height="535">
+                <path class="draw-mask-up" d="M 475 160.8 L 475 20" fill="none" stroke="white" stroke-width="12" stroke-linecap="butt" style="--len: 145; --dur: 0.20s; --delay: 2.91s;" />
+              </mask>
+              <mask id="mask-v5" maskUnits="userSpaceOnUse" x="0" y="0" width="950" height="535">
+                <path class="draw-mask-up" d="M 635 130.0 L 635 20" fill="none" stroke="white" stroke-width="12" stroke-linecap="butt" style="--len: 114; --dur: 0.18s; --delay: 3.63s;" />
+              </mask>
+              <mask id="mask-v6" maskUnits="userSpaceOnUse" x="0" y="0" width="950" height="535">
+                <path class="draw-mask-up" d="M 825 99.2 L 825 20" fill="none" stroke="white" stroke-width="12" stroke-linecap="butt" style="--len: 84; --dur: 0.16s; --delay: 4.35s;" />
+              </mask>
+
+              <!-- Continuation Dotted Curve Reveal Masks (progresses shortly after next solid curve starts) -->
+              <mask id="mask-d1" maskUnits="userSpaceOnUse" x="0" y="0" width="950" height="535">
+                <path class="draw-mask-dotted" d="M 158 301.6 C 185 376.9, 212 403.9, 239 422.0 C 266 440.1, 293 446.5, 320 450.9" fill="none" stroke="white" stroke-width="12" stroke-linecap="butt" style="--len: 239; --dur: 0.65s; --delay: 0.99s;" />
+              </mask>
+              <mask id="mask-d2" maskUnits="userSpaceOnUse" x="0" y="0" width="950" height="535">
+                <path class="draw-mask-dotted" d="M 240 240.0 C 296.7 345.4, 353.3 382.7, 410 407.7 C 466.7 432.8, 523.3 441.6, 580 447.6" fill="none" stroke="white" stroke-width="12" stroke-linecap="butt" style="--len: 424; --dur: 0.80s; --delay: 1.79s;" />
+              </mask>
+              <mask id="mask-d3" maskUnits="userSpaceOnUse" x="0" y="0" width="950" height="535">
+                <path class="draw-mask-dotted" d="M 345 196.0 C 436.7 313.7, 528.3 359.8, 620 390.7 C 711.7 421.6, 803.3 433.7, 895 441.8" fill="none" stroke="white" stroke-width="12" stroke-linecap="butt" style="--len: 627; --dur: 0.95s; --delay: 2.55s;" />
+              </mask>
+              <mask id="mask-d4" maskUnits="userSpaceOnUse" x="0" y="0" width="950" height="535">
+                <path class="draw-mask-dotted" d="M 475 160.8 C 545 222.9, 615 266.2, 685 299.5 C 755 332.9, 825 356.1, 895 373.9" fill="none" stroke="white" stroke-width="12" stroke-linecap="butt" style="--len: 480; --dur: 0.85s; --delay: 3.27s;" />
+              </mask>
+              <mask id="mask-d5" maskUnits="userSpaceOnUse" x="0" y="0" width="950" height="535">
+                <path class="draw-mask-dotted" d="M 635 130.0 C 678.3 155.7, 721.7 178.4, 765 198.8 C 808.3 219.1, 851.7 237.1, 895 253.2" fill="none" stroke="white" stroke-width="12" stroke-linecap="butt" style="--len: 293; --dur: 0.70s; --delay: 3.97s;" />
+              </mask>
+              <mask id="mask-d6" maskUnits="userSpaceOnUse" x="0" y="0" width="950" height="535">
+                <path class="draw-mask-dotted" d="M 825 99.2 C 836.7 103.6, 848.3 107.9, 860 112.2 C 871.7 116.4, 883.3 120.6, 895 124.6" fill="none" stroke="white" stroke-width="12" stroke-linecap="butt" style="--len: 79; --dur: 0.45s; --delay: 4.67s;" />
+              </mask>
             </defs>
 
             <!-- Grid lines -->
@@ -337,45 +379,45 @@
 
             <g clip-path="url(#graphClip)">
               <!-- Curve Continuations (Dotted - Exact Exponential Continuation if Not Reviewed) -->
-              <path class="fade-in delay-fade-1" d="M 158 301.6 C 185 376.9, 212 403.9, 239 422.0 C 266 440.1, 293 446.5, 320 450.9" fill="none" stroke="#64748B" stroke-width="1.5" stroke-dasharray="5 5" stroke-linecap="round" />
-              <path class="fade-in delay-fade-2" d="M 240 240.0 C 296.7 345.4, 353.3 382.7, 410 407.7 C 466.7 432.8, 523.3 441.6, 580 447.6" fill="none" stroke="#64748B" stroke-width="1.5" stroke-dasharray="5 5" stroke-linecap="round" />
-              <path class="fade-in delay-fade-3" d="M 345 196.0 C 436.7 313.7, 528.3 359.8, 620 390.7 C 711.7 421.6, 803.3 433.7, 895 441.8" fill="none" stroke="#64748B" stroke-width="1.5" stroke-dasharray="5 5" stroke-linecap="round" />
-              <path class="fade-in delay-fade-4" d="M 475 160.8 C 545 222.9, 615 266.2, 685 299.5 C 755 332.9, 825 356.1, 895 373.9" fill="none" stroke="#64748B" stroke-width="1.5" stroke-dasharray="5 5" stroke-linecap="round" />
-              <path class="fade-in delay-fade-5" d="M 635 130.0 C 678.3 155.7, 721.7 178.4, 765 198.8 C 808.3 219.1, 851.7 237.1, 895 253.2" fill="none" stroke="#64748B" stroke-width="1.5" stroke-dasharray="5 5" stroke-linecap="round" />
-              <path class="fade-in delay-fade-6" d="M 825 99.2 C 836.7 103.6, 848.3 107.9, 860 112.2 C 871.7 116.4, 883.3 120.6, 895 124.6" fill="none" stroke="#64748B" stroke-width="1.5" stroke-dasharray="5 5" stroke-linecap="round" />
+              <path mask="url(#mask-d1)" d="M 158 301.6 C 185 376.9, 212 403.9, 239 422.0 C 266 440.1, 293 446.5, 320 450.9" fill="none" stroke="#64748B" stroke-width="1.5" stroke-dasharray="5 5" stroke-linecap="round" />
+              <path mask="url(#mask-d2)" d="M 240 240.0 C 296.7 345.4, 353.3 382.7, 410 407.7 C 466.7 432.8, 523.3 441.6, 580 447.6" fill="none" stroke="#64748B" stroke-width="1.5" stroke-dasharray="5 5" stroke-linecap="round" />
+              <path mask="url(#mask-d3)" d="M 345 196.0 C 436.7 313.7, 528.3 359.8, 620 390.7 C 711.7 421.6, 803.3 433.7, 895 441.8" fill="none" stroke="#64748B" stroke-width="1.5" stroke-dasharray="5 5" stroke-linecap="round" />
+              <path mask="url(#mask-d4)" d="M 475 160.8 C 545 222.9, 615 266.2, 685 299.5 C 755 332.9, 825 356.1, 895 373.9" fill="none" stroke="#64748B" stroke-width="1.5" stroke-dasharray="5 5" stroke-linecap="round" />
+              <path mask="url(#mask-d5)" d="M 635 130.0 C 678.3 155.7, 721.7 178.4, 765 198.8 C 808.3 219.1, 851.7 237.1, 895 253.2" fill="none" stroke="#64748B" stroke-width="1.5" stroke-dasharray="5 5" stroke-linecap="round" />
+              <path mask="url(#mask-d6)" d="M 825 99.2 C 836.7 103.6, 848.3 107.9, 860 112.2 C 871.7 116.4, 883.3 120.6, 895 124.6" fill="none" stroke="#64748B" stroke-width="1.5" stroke-dasharray="5 5" stroke-linecap="round" />
 
               <!-- Initial decay (100% -> 36% at 1h) -->
-              <path class="draw-line" d="M 100 20.0 C 119.3 169.8, 138.7 247.7, 158 301.6" fill="none" stroke="url(#curveGrad1)" stroke-width="3.5" stroke-linecap="round" />
+              <path class="draw-solid" style="--len: 293; --dur: 0.55s; --delay: 0.00s;" d="M 100 20.0 C 119.3 169.8, 138.7 247.7, 158 301.6" fill="none" stroke="url(#curveGrad1)" stroke-width="3.5" stroke-linecap="round" />
 
               <!-- Review 1 (1h -> 9h: slower decay to 50%) -->
-              <line class="fade-in delay-fade-1" x1="158" y1="301.6" x2="158" y2="20" stroke="#F59E0B" stroke-width="2" stroke-dasharray="4" />
-              <circle class="fade-in delay-fade-1 dot-animate" cx="158" cy="20" r="4.5" fill="#F59E0B" style="transform-origin: 158px 20px" />
-              <path class="draw-line delay-1" d="M 158 20.0 C 185.3 121.7, 212.7 189.2, 240 240.0" fill="none" stroke="url(#curveGrad2)" stroke-width="3.5" stroke-linecap="round" />
+              <line mask="url(#mask-v1)" x1="158" y1="301.6" x2="158" y2="20" stroke="#F59E0B" stroke-width="2" stroke-dasharray="4" />
+              <circle class="dot-pop" cx="158" cy="20" r="4.5" fill="#F59E0B" style="transform-origin: 158px 20px; --delay: 0.81s;" />
+              <path class="draw-solid" style="--len: 240; --dur: 0.50s; --delay: 0.87s;" d="M 158 20.0 C 185.3 121.7, 212.7 189.2, 240 240.0" fill="none" stroke="url(#curveGrad2)" stroke-width="3.5" stroke-linecap="round" />
 
               <!-- Review 2 (9h -> 1d: retention stays at 60%) -->
-              <line class="fade-in delay-fade-2" x1="240" y1="240.0" x2="240" y2="20" stroke="#10B981" stroke-width="2" stroke-dasharray="4" />
-              <circle class="fade-in delay-fade-2 dot-animate" cx="240" cy="20" r="4.5" fill="#10B981" style="transform-origin: 240px 20px" />
-              <path class="draw-line delay-2" d="M 240 20.0 C 275 94.9, 310 151, 345 196.0" fill="none" stroke="url(#curveGrad3)" stroke-width="3.5" stroke-linecap="round" />
+              <line mask="url(#mask-v2)" x1="240" y1="240.0" x2="240" y2="20" stroke="#10B981" stroke-width="2" stroke-dasharray="4" />
+              <circle class="dot-pop" cx="240" cy="20" r="4.5" fill="#10B981" style="transform-origin: 240px 20px; --delay: 1.61s;" />
+              <path class="draw-solid" style="--len: 210; --dur: 0.48s; --delay: 1.67s;" d="M 240 20.0 C 275 94.9, 310 151, 345 196.0" fill="none" stroke="url(#curveGrad3)" stroke-width="3.5" stroke-linecap="round" />
 
               <!-- Review 3 (1d -> 2d: retention stays at 68%) -->
-              <line class="fade-in delay-fade-3" x1="345" y1="196.0" x2="345" y2="20" stroke="#06B6D4" stroke-width="2" stroke-dasharray="4" />
-              <circle class="fade-in delay-fade-3 dot-animate" cx="345" cy="20" r="4.5" fill="#06B6D4" style="transform-origin: 345px 20px" />
-              <path class="draw-line delay-3" d="M 345 20.0 C 388.3 76.6, 431.7 122.3, 475 160.8" fill="none" stroke="url(#curveGrad3)" stroke-width="3.5" stroke-linecap="round" />
+              <line mask="url(#mask-v3)" x1="345" y1="196.0" x2="345" y2="20" stroke="#06B6D4" stroke-width="2" stroke-dasharray="4" />
+              <circle class="dot-pop" cx="345" cy="20" r="4.5" fill="#06B6D4" style="transform-origin: 345px 20px; --delay: 2.37s;" />
+              <path class="draw-solid" style="--len: 196; --dur: 0.46s; --delay: 2.43s;" d="M 345 20.0 C 388.3 76.6, 431.7 122.3, 475 160.8" fill="none" stroke="url(#curveGrad3)" stroke-width="3.5" stroke-linecap="round" />
 
               <!-- Review 4 (2d -> 6d: retention stays at 75%) -->
-              <line class="fade-in delay-fade-4" x1="475" y1="160.8" x2="475" y2="20" stroke="#3B82F6" stroke-width="2" stroke-dasharray="4" />
-              <circle class="fade-in delay-fade-4 dot-animate" cx="475" cy="20" r="4.5" fill="#3B82F6" style="transform-origin: 475px 20px" />
-              <path class="draw-line delay-4" d="M 475 20.0 C 528.3 62.2, 581.7 98.4, 635 130.0" fill="none" stroke="url(#curveGrad4)" stroke-width="3.5" stroke-linecap="round" />
+              <line mask="url(#mask-v4)" x1="475" y1="160.8" x2="475" y2="20" stroke="#3B82F6" stroke-width="2" stroke-dasharray="4" />
+              <circle class="dot-pop" cx="475" cy="20" r="4.5" fill="#3B82F6" style="transform-origin: 475px 20px; --delay: 3.09s;" />
+              <path class="draw-solid" style="--len: 199; --dur: 0.46s; --delay: 3.15s;" d="M 475 20.0 C 528.3 62.2, 581.7 98.4, 635 130.0" fill="none" stroke="url(#curveGrad4)" stroke-width="3.5" stroke-linecap="round" />
 
               <!-- Review 5 (6d -> 31d: retention stays at 82%) -->
-              <line class="fade-in delay-fade-5" x1="635" y1="130.0" x2="635" y2="20" stroke="#EC4899" stroke-width="2" stroke-dasharray="4" />
-              <circle class="fade-in delay-fade-5 dot-animate" cx="635" cy="20" r="4.5" fill="#EC4899" style="transform-origin: 635px 20px" />
-              <path class="draw-line delay-5" d="M 635 20.0 C 698.3 49.1, 761.7 75.3, 825 99.2" fill="none" stroke="url(#curveGrad5)" stroke-width="3.5" stroke-linecap="round" />
+              <line mask="url(#mask-v5)" x1="635" y1="130.0" x2="635" y2="20" stroke="#EC4899" stroke-width="2" stroke-dasharray="4" />
+              <circle class="dot-pop" cx="635" cy="20" r="4.5" fill="#EC4899" style="transform-origin: 635px 20px; --delay: 3.79s;" />
+              <path class="draw-solid" style="--len: 210; --dur: 0.48s; --delay: 3.85s;" d="M 635 20.0 C 698.3 49.1, 761.7 75.3, 825 99.2" fill="none" stroke="url(#curveGrad5)" stroke-width="3.5" stroke-linecap="round" />
 
               <!-- Review 6 (31d -> Long-Term Mastery plateau) -->
-              <line class="fade-in delay-fade-6" x1="825" y1="99.2" x2="825" y2="20" stroke="#10B981" stroke-width="2.5" stroke-dasharray="4" />
-              <circle class="fade-in delay-fade-6 dot-animate" cx="825" cy="20" r="5.5" fill="#10B981" style="transform-origin: 825px 20px" />
-              <path class="draw-line delay-6" d="M 825 20.0 C 850 26.1, 875 32, 900 37.8" fill="none" stroke="#10B981" stroke-width="3.5" stroke-linecap="round" />
+              <line mask="url(#mask-v6)" x1="825" y1="99.2" x2="825" y2="20" stroke="#10B981" stroke-width="2.5" stroke-dasharray="4" />
+              <circle class="dot-pop" cx="825" cy="20" r="5.5" fill="#10B981" style="transform-origin: 825px 20px; --delay: 4.49s;" />
+              <path class="draw-solid" style="--len: 82; --dur: 0.38s; --delay: 4.55s;" d="M 825 20.0 C 850 26.1, 875 32, 900 37.8" fill="none" stroke="#10B981" stroke-width="3.5" stroke-linecap="round" />
             </g>
           </svg>
         </div>
