@@ -245,27 +245,27 @@
 
               <style>
                 .draw-line {
-                  stroke-dasharray: 1200;
-                  stroke-dashoffset: 1200;
-                  animation: draw 2.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+                  stroke-dasharray: 450;
+                  stroke-dashoffset: 450;
+                  animation: draw 1.1s cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
                 }
-                .delay-1 { animation-delay: 1.0s; }
-                .delay-2 { animation-delay: 2.0s; }
-                .delay-3 { animation-delay: 3.0s; }
-                .delay-4 { animation-delay: 4.0s; }
-                .delay-5 { animation-delay: 5.0s; }
-                .delay-6 { animation-delay: 6.0s; }
+                .delay-1 { animation-delay: 0.7s; }
+                .delay-2 { animation-delay: 1.4s; }
+                .delay-3 { animation-delay: 2.1s; }
+                .delay-4 { animation-delay: 2.8s; }
+                .delay-5 { animation-delay: 3.5s; }
+                .delay-6 { animation-delay: 4.2s; }
 
                 .fade-in {
                   opacity: 0;
-                  animation: fadeIn 0.45s ease forwards;
+                  animation: fadeIn 0.4s ease forwards;
                 }
-                .delay-fade-1 { animation-delay: 0.9s; }
-                .delay-fade-2 { animation-delay: 1.9s; }
-                .delay-fade-3 { animation-delay: 2.9s; }
-                .delay-fade-4 { animation-delay: 3.9s; }
-                .delay-fade-5 { animation-delay: 4.9s; }
-                .delay-fade-6 { animation-delay: 5.9s; }
+                .delay-fade-1 { animation-delay: 0.6s; }
+                .delay-fade-2 { animation-delay: 1.3s; }
+                .delay-fade-3 { animation-delay: 2.0s; }
+                .delay-fade-4 { animation-delay: 2.7s; }
+                .delay-fade-5 { animation-delay: 3.4s; }
+                .delay-fade-6 { animation-delay: 4.1s; }
 
                 @keyframes draw {
                   to { stroke-dashoffset: 0; }
@@ -285,11 +285,11 @@
 
             <!-- Grid lines -->
             <g stroke="#1E293B" stroke-width="1" stroke-dasharray="4 4">
-              <line x1="100" y1="20" x2="910" y2="20" />
-              <line x1="100" y1="130" x2="910" y2="130" />
-              <line x1="100" y1="240" x2="910" y2="240" stroke="#334155" />
-              <line x1="100" y1="350" x2="910" y2="350" />
-              <line x1="100" y1="460" x2="910" y2="460" />
+              <line x1="100" y1="20" x2="900" y2="20" />
+              <line x1="100" y1="130" x2="900" y2="130" />
+              <line x1="100" y1="240" x2="900" y2="240" stroke="#334155" />
+              <line x1="100" y1="350" x2="900" y2="350" />
+              <line x1="100" y1="460" x2="900" y2="460" />
             </g>
 
             <!-- Axes Labels -->
@@ -302,79 +302,80 @@
             </g>
 
             <!-- X and Y Axis Lines -->
-            <line x1="100" y1="460" x2="910" y2="460" stroke="#475569" stroke-width="2" />
+            <line x1="100" y1="460" x2="900" y2="460" stroke="#475569" stroke-width="2" />
             <line x1="100" y1="20" x2="100" y2="460" stroke="#475569" stroke-width="2" />
 
-            <!-- Axis Labels & Ticks (6-Stage Intervals: 1h / 9h / 1d / 2d / 6d / 31d) -->
+            <!-- Axis Labels & Ticks (Progressive 6-Stage Spacing: 1h / 9h / 1d / 2d / 6d / 31d) -->
             <line x1="100" y1="460" x2="100" y2="468" stroke="#475569" stroke-width="2" />
             <text x="100" y="488" fill="#94A3B8" font-size="12" text-anchor="middle" class="font-mono-lab">Start</text>
 
-            <line x1="215" y1="460" x2="215" y2="468" stroke="#475569" stroke-width="2" />
-            <text x="215" y="488" fill="#E2E8F0" font-size="12" text-anchor="middle" font-weight="bold" class="font-mono-lab">1h</text>
+            <line x1="158" y1="460" x2="158" y2="468" stroke="#475569" stroke-width="2" />
+            <text x="158" y="488" fill="#E2E8F0" font-size="12" text-anchor="middle" font-weight="bold" class="font-mono-lab">1h</text>
 
-            <line x1="330" y1="460" x2="330" y2="468" stroke="#475569" stroke-width="2" />
-            <text x="330" y="488" fill="#E2E8F0" font-size="12" text-anchor="middle" font-weight="bold" class="font-mono-lab">9h</text>
+            <line x1="240" y1="460" x2="240" y2="468" stroke="#475569" stroke-width="2" />
+            <text x="240" y="488" fill="#E2E8F0" font-size="12" text-anchor="middle" font-weight="bold" class="font-mono-lab">9h</text>
 
-            <line x1="445" y1="460" x2="445" y2="468" stroke="#475569" stroke-width="2" />
-            <text x="445" y="488" fill="#E2E8F0" font-size="12" text-anchor="middle" font-weight="bold" class="font-mono-lab">1d</text>
+            <line x1="345" y1="460" x2="345" y2="468" stroke="#475569" stroke-width="2" />
+            <text x="345" y="488" fill="#E2E8F0" font-size="12" text-anchor="middle" font-weight="bold" class="font-mono-lab">1d</text>
 
-            <line x1="565" y1="460" x2="565" y2="468" stroke="#475569" stroke-width="2" />
-            <text x="565" y="488" fill="#E2E8F0" font-size="12" text-anchor="middle" font-weight="bold" class="font-mono-lab">2d</text>
+            <line x1="475" y1="460" x2="475" y2="468" stroke="#475569" stroke-width="2" />
+            <text x="475" y="488" fill="#E2E8F0" font-size="12" text-anchor="middle" font-weight="bold" class="font-mono-lab">2d</text>
 
-            <line x1="695" y1="460" x2="695" y2="468" stroke="#475569" stroke-width="2" />
-            <text x="695" y="488" fill="#E2E8F0" font-size="12" text-anchor="middle" font-weight="bold" class="font-mono-lab">6d</text>
+            <line x1="635" y1="460" x2="635" y2="468" stroke="#475569" stroke-width="2" />
+            <text x="635" y="488" fill="#E2E8F0" font-size="12" text-anchor="middle" font-weight="bold" class="font-mono-lab">6d</text>
 
-            <line x1="845" y1="460" x2="845" y2="468" stroke="#10B981" stroke-width="2" />
-            <text x="845" y="488" fill="#10B981" font-size="12" text-anchor="middle" font-weight="bold" class="font-mono-lab">31d ✓</text>
+            <line x1="825" y1="460" x2="825" y2="468" stroke="#10B981" stroke-width="2" />
+            <text x="825" y="488" fill="#10B981" font-size="12" text-anchor="middle" font-weight="bold" class="font-mono-lab">31d ✓</text>
 
-            <text x="505" y="518" fill="#E2E8F0" font-size="13" font-weight="bold" text-anchor="middle" class="font-mono-lab">Review Cycle (1h → 9h → 1d → 2d → 6d → 31d)</text>
+            <text x="500" y="518" fill="#E2E8F0" font-size="13" font-weight="bold" text-anchor="middle" class="font-mono-lab">Review Cycle (1h → 9h → 1d → 2d → 6d → 31d)</text>
             <text x="45" y="240" fill="#E2E8F0" font-size="13" font-weight="bold" text-anchor="middle" transform="rotate(-90 45 240)" class="font-mono-lab">Retention (%)</text>
 
             <!-- Clip Path -->
             <clipPath id="graphClip">
-              <rect x="95" y="0" width="820" height="465" />
+              <rect x="95" y="0" width="810" height="465" />
             </clipPath>
 
             <g clip-path="url(#graphClip)">
-              <!-- Curve Continuations (Dotted - No Review) -->
-              <path class="fade-in delay-fade-1" d="M 215 240 Q 260 390 360 460" fill="none" stroke="#64748B" stroke-width="1.5" stroke-dasharray="5 5" stroke-linecap="round" />
-              <path class="fade-in delay-fade-2" d="M 330 240 Q 400 395 530 460" fill="none" stroke="#64748B" stroke-width="1.5" stroke-dasharray="5 5" stroke-linecap="round" />
-              <path class="fade-in delay-fade-3" d="M 445 240 Q 545 400 720 460" fill="none" stroke="#64748B" stroke-width="1.5" stroke-dasharray="5 5" stroke-linecap="round" />
-              <path class="fade-in delay-fade-4" d="M 565 240 Q 700 400 900 460" fill="none" stroke="#64748B" stroke-width="1.5" stroke-dasharray="5 5" stroke-linecap="round" />
-              <path class="fade-in delay-fade-5" d="M 695 240 Q 820 390 1040 460" fill="none" stroke="#64748B" stroke-width="1.5" stroke-dasharray="5 5" stroke-linecap="round" />
+              <!-- Curve Continuations (Dotted - Exact Exponential Continuation if Not Reviewed) -->
+              <path class="fade-in delay-fade-1" d="M 158 301.6 C 185 376.9, 212 403.9, 239 422.0 C 266 440.1, 293 446.5, 320 450.9" fill="none" stroke="#64748B" stroke-width="1.5" stroke-dasharray="5 5" stroke-linecap="round" />
+              <path class="fade-in delay-fade-2" d="M 240 240.0 C 296.7 345.4, 353.3 382.7, 410 407.7 C 466.7 432.8, 523.3 441.6, 580 447.6" fill="none" stroke="#64748B" stroke-width="1.5" stroke-dasharray="5 5" stroke-linecap="round" />
+              <path class="fade-in delay-fade-3" d="M 345 196.0 C 436.7 313.7, 528.3 359.8, 620 390.7 C 711.7 421.6, 803.3 433.7, 895 441.8" fill="none" stroke="#64748B" stroke-width="1.5" stroke-dasharray="5 5" stroke-linecap="round" />
+              <path class="fade-in delay-fade-4" d="M 475 160.8 C 545 222.9, 615 266.2, 685 299.5 C 755 332.9, 825 356.1, 895 373.9" fill="none" stroke="#64748B" stroke-width="1.5" stroke-dasharray="5 5" stroke-linecap="round" />
+              <path class="fade-in delay-fade-5" d="M 635 130.0 C 678.3 155.7, 721.7 178.4, 765 198.8 C 808.3 219.1, 851.7 237.1, 895 253.2" fill="none" stroke="#64748B" stroke-width="1.5" stroke-dasharray="5 5" stroke-linecap="round" />
+              <path class="fade-in delay-fade-6" d="M 825 99.2 C 836.7 103.6, 848.3 107.9, 860 112.2 C 871.7 116.4, 883.3 120.6, 895 124.6" fill="none" stroke="#64748B" stroke-width="1.5" stroke-dasharray="5 5" stroke-linecap="round" />
 
-              <!-- Initial decay to 50% at 1h -->
-              <path class="draw-line" d="M 100 20 Q 125 180 215 240" fill="none" stroke="url(#curveGrad1)" stroke-width="3.5" stroke-linecap="round" />
+              <!-- Initial decay (100% -> 36% at 1h) -->
+              <path class="draw-line" d="M 100 20.0 C 119.3 169.8, 138.7 247.7, 158 301.6" fill="none" stroke="url(#curveGrad1)" stroke-width="3.5" stroke-linecap="round" />
 
-              <!-- Review 1 (1h) -->
-              <line class="fade-in delay-fade-1" x1="215" y1="240" x2="215" y2="20" stroke="#F59E0B" stroke-width="2" stroke-dasharray="4" />
-              <circle class="fade-in delay-fade-1 dot-animate" cx="215" cy="20" r="4.5" fill="#F59E0B" style="transform-origin: 215px 20px" />
-              <path class="draw-line delay-1" d="M 215 20 Q 250 155 330 240" fill="none" stroke="url(#curveGrad2)" stroke-width="3.5" stroke-linecap="round" />
+              <!-- Review 1 (1h -> 9h: slower decay to 50%) -->
+              <line class="fade-in delay-fade-1" x1="158" y1="301.6" x2="158" y2="20" stroke="#F59E0B" stroke-width="2" stroke-dasharray="4" />
+              <circle class="fade-in delay-fade-1 dot-animate" cx="158" cy="20" r="4.5" fill="#F59E0B" style="transform-origin: 158px 20px" />
+              <path class="draw-line delay-1" d="M 158 20.0 C 185.3 121.7, 212.7 189.2, 240 240.0" fill="none" stroke="url(#curveGrad2)" stroke-width="3.5" stroke-linecap="round" />
 
-              <!-- Review 2 (9h) -->
-              <line class="fade-in delay-fade-2" x1="330" y1="240" x2="330" y2="20" stroke="#10B981" stroke-width="2" stroke-dasharray="4" />
-              <circle class="fade-in delay-fade-2 dot-animate" cx="330" cy="20" r="4.5" fill="#10B981" style="transform-origin: 330px 20px" />
-              <path class="draw-line delay-2" d="M 330 20 Q 370 140 445 240" fill="none" stroke="url(#curveGrad3)" stroke-width="3.5" stroke-linecap="round" />
+              <!-- Review 2 (9h -> 1d: retention stays at 60%) -->
+              <line class="fade-in delay-fade-2" x1="240" y1="240.0" x2="240" y2="20" stroke="#10B981" stroke-width="2" stroke-dasharray="4" />
+              <circle class="fade-in delay-fade-2 dot-animate" cx="240" cy="20" r="4.5" fill="#10B981" style="transform-origin: 240px 20px" />
+              <path class="draw-line delay-2" d="M 240 20.0 C 275 94.9, 310 151, 345 196.0" fill="none" stroke="url(#curveGrad3)" stroke-width="3.5" stroke-linecap="round" />
 
-              <!-- Review 3 (1d) -->
-              <line class="fade-in delay-fade-3" x1="445" y1="240" x2="445" y2="20" stroke="#06B6D4" stroke-width="2" stroke-dasharray="4" />
-              <circle class="fade-in delay-fade-3 dot-animate" cx="445" cy="20" r="4.5" fill="#06B6D4" style="transform-origin: 445px 20px" />
-              <path class="draw-line delay-3" d="M 445 20 Q 495 130 565 240" fill="none" stroke="url(#curveGrad3)" stroke-width="3.5" stroke-linecap="round" />
+              <!-- Review 3 (1d -> 2d: retention stays at 68%) -->
+              <line class="fade-in delay-fade-3" x1="345" y1="196.0" x2="345" y2="20" stroke="#06B6D4" stroke-width="2" stroke-dasharray="4" />
+              <circle class="fade-in delay-fade-3 dot-animate" cx="345" cy="20" r="4.5" fill="#06B6D4" style="transform-origin: 345px 20px" />
+              <path class="draw-line delay-3" d="M 345 20.0 C 388.3 76.6, 431.7 122.3, 475 160.8" fill="none" stroke="url(#curveGrad3)" stroke-width="3.5" stroke-linecap="round" />
 
-              <!-- Review 4 (2d) -->
-              <line class="fade-in delay-fade-4" x1="565" y1="240" x2="565" y2="20" stroke="#3B82F6" stroke-width="2" stroke-dasharray="4" />
-              <circle class="fade-in delay-fade-4 dot-animate" cx="565" cy="20" r="4.5" fill="#3B82F6" style="transform-origin: 565px 20px" />
-              <path class="draw-line delay-4" d="M 565 20 Q 625 120 695 240" fill="none" stroke="url(#curveGrad4)" stroke-width="3.5" stroke-linecap="round" />
+              <!-- Review 4 (2d -> 6d: retention stays at 75%) -->
+              <line class="fade-in delay-fade-4" x1="475" y1="160.8" x2="475" y2="20" stroke="#3B82F6" stroke-width="2" stroke-dasharray="4" />
+              <circle class="fade-in delay-fade-4 dot-animate" cx="475" cy="20" r="4.5" fill="#3B82F6" style="transform-origin: 475px 20px" />
+              <path class="draw-line delay-4" d="M 475 20.0 C 528.3 62.2, 581.7 98.4, 635 130.0" fill="none" stroke="url(#curveGrad4)" stroke-width="3.5" stroke-linecap="round" />
 
-              <!-- Review 5 (6d) -->
-              <line class="fade-in delay-fade-5" x1="695" y1="240" x2="695" y2="20" stroke="#EC4899" stroke-width="2" stroke-dasharray="4" />
-              <circle class="fade-in delay-fade-5 dot-animate" cx="695" cy="20" r="4.5" fill="#EC4899" style="transform-origin: 695px 20px" />
-              <path class="draw-line delay-5" d="M 695 20 Q 765 110 845 240" fill="none" stroke="url(#curveGrad5)" stroke-width="3.5" stroke-linecap="round" />
+              <!-- Review 5 (6d -> 31d: retention stays at 82%) -->
+              <line class="fade-in delay-fade-5" x1="635" y1="130.0" x2="635" y2="20" stroke="#EC4899" stroke-width="2" stroke-dasharray="4" />
+              <circle class="fade-in delay-fade-5 dot-animate" cx="635" cy="20" r="4.5" fill="#EC4899" style="transform-origin: 635px 20px" />
+              <path class="draw-line delay-5" d="M 635 20.0 C 698.3 49.1, 761.7 75.3, 825 99.2" fill="none" stroke="url(#curveGrad5)" stroke-width="3.5" stroke-linecap="round" />
 
-              <!-- Review 6 (31d -> Long-Term Mastery) -->
-              <line class="fade-in delay-fade-6" x1="845" y1="240" x2="845" y2="20" stroke="#10B981" stroke-width="2.5" stroke-dasharray="4" />
-              <circle class="fade-in delay-fade-6 dot-animate" cx="845" cy="20" r="5.5" fill="#10B981" style="transform-origin: 845px 20px" />
-              <path class="draw-line delay-6" d="M 845 20 Q 885 42 910 55" fill="none" stroke="#10B981" stroke-width="3.5" stroke-linecap="round" />
+              <!-- Review 6 (31d -> Long-Term Mastery plateau) -->
+              <line class="fade-in delay-fade-6" x1="825" y1="99.2" x2="825" y2="20" stroke="#10B981" stroke-width="2.5" stroke-dasharray="4" />
+              <circle class="fade-in delay-fade-6 dot-animate" cx="825" cy="20" r="5.5" fill="#10B981" style="transform-origin: 825px 20px" />
+              <path class="draw-line delay-6" d="M 825 20.0 C 850 26.1, 875 32, 900 37.8" fill="none" stroke="#10B981" stroke-width="3.5" stroke-linecap="round" />
             </g>
           </svg>
         </div>
@@ -1644,6 +1645,119 @@
       itemsState = sortItemsList(Array.from(map.values()));
     }
 
+    async function syncViaLegacyEndpoints(opsSnapshot, controller) {
+      const confirmedOpIds = [];
+      const droppedTempIds = [];
+      const idRewriteMap = new Map();
+      let conflictNotice = '';
+
+      for (const op of opsSnapshot) {
+        if (!op || !op.op_id) continue;
+        const effectiveItemId = idRewriteMap.get(op.item_id) || op.item_id;
+
+        if (op.type === 'create') {
+          const r = await fetch('/api/items', {
+            method: 'POST',
+            headers: getHeaders(),
+            body: JSON.stringify({
+              topic: op.payload?.topic || '',
+              memo: op.payload?.memo ?? null
+            }),
+            signal: controller ? controller.signal : undefined
+          });
+          if (r.status === 401) throw Object.assign(new Error('Unauthorized'), { status: 401 });
+          if (r.status === 409) {
+            confirmedOpIds.push(op.op_id);
+            droppedTempIds.push(op.item_id);
+            conflictNotice = '同名の学習項目がサーバーに存在したため統合しました';
+            continue;
+          }
+          if (!r.ok) {
+            throw Object.assign(new Error(`Legacy create HTTP ${r.status}`), { isHttpError: true, status: r.status });
+          }
+          const created = await safeParseJson(r);
+          if (created?.item?.id) {
+            idRewriteMap.set(op.item_id, created.item.id);
+          }
+          confirmedOpIds.push(op.op_id);
+          continue;
+        }
+
+        if (op.type === 'update') {
+          const r = await fetch('/api/items/' + encodeURIComponent(effectiveItemId), {
+            method: 'PUT',
+            headers: getHeaders(),
+            body: JSON.stringify({
+              topic: op.payload?.topic || '',
+              memo: op.payload?.memo ?? null
+            }),
+            signal: controller ? controller.signal : undefined
+          });
+          if (r.status === 401) throw Object.assign(new Error('Unauthorized'), { status: 401 });
+          if (r.status === 404 || r.status === 409) {
+            confirmedOpIds.push(op.op_id);
+            continue;
+          }
+          if (!r.ok) {
+            throw Object.assign(new Error(`Legacy update HTTP ${r.status}`), { isHttpError: true, status: r.status });
+          }
+          confirmedOpIds.push(op.op_id);
+          continue;
+        }
+
+        if (op.type === 'review') {
+          const r = await fetch('/api/items/' + encodeURIComponent(effectiveItemId) + '/review', {
+            method: 'PUT',
+            headers: getHeaders(),
+            body: JSON.stringify({}),
+            signal: controller ? controller.signal : undefined
+          });
+          if (r.status === 401) throw Object.assign(new Error('Unauthorized'), { status: 401 });
+          if (r.status === 404) {
+            confirmedOpIds.push(op.op_id);
+            continue;
+          }
+          if (!r.ok) {
+            throw Object.assign(new Error(`Legacy review HTTP ${r.status}`), { isHttpError: true, status: r.status });
+          }
+          confirmedOpIds.push(op.op_id);
+          continue;
+        }
+
+        if (op.type === 'delete') {
+          const r = await fetch('/api/items/' + encodeURIComponent(effectiveItemId), {
+            method: 'DELETE',
+            headers: getHeaders(),
+            signal: controller ? controller.signal : undefined
+          });
+          if (r.status === 401) throw Object.assign(new Error('Unauthorized'), { status: 401 });
+          if (!r.ok && r.status !== 404) {
+            throw Object.assign(new Error(`Legacy delete HTTP ${r.status}`), { isHttpError: true, status: r.status });
+          }
+          confirmedOpIds.push(op.op_id);
+        }
+      }
+
+      const listRes = await fetch('/api/items', {
+        headers: getHeaders(),
+        signal: controller ? controller.signal : undefined
+      });
+      if (listRes.status === 401) throw Object.assign(new Error('Unauthorized'), { status: 401 });
+      if (!listRes.ok) {
+        throw Object.assign(new Error(`Legacy list HTTP ${listRes.status}`), { isHttpError: true, status: listRes.status });
+      }
+      const listData = await safeParseJson(listRes);
+      return {
+        results: confirmedOpIds.map(id => ({ op_id: id, status: 'applied' })),
+        confirmedOpIds,
+        droppedTempIds,
+        conflictNotice,
+        full_sync: true,
+        changes: listData.items || [],
+        server_time: listData.today || EbbinghausEngine.formatUtcDateTime(new Date())
+      };
+    }
+
     async function syncWithServer({ reason = 'auto', manual = false } = {}) {
       if (!userToken || !currentUser) return false;
 
@@ -1683,22 +1797,30 @@
           logout(true);
           return false;
         }
-        if (!res.ok) {
-          throw new Error(`Sync HTTP ${res.status}`);
-        }
 
-        const data = await safeParseJson(res);
-        const results = Array.isArray(data.results) ? data.results : [];
-        const confirmedOpIds = [];
-        const droppedTempIds = [];
+        let data;
+        let confirmedOpIds = [];
+        let droppedTempIds = [];
         let conflictNotice = '';
 
-        for (const r of results) {
-          if (!r || !r.op_id) continue;
-          confirmedOpIds.push(r.op_id);
-          if (r.status === 'conflict_duplicate') {
-            droppedTempIds.push(r.item_id);
-            conflictNotice = r.error || '同名の学習項目がサーバーに存在したため統合しました';
+        if (res.status === 404) {
+          const legacyData = await syncViaLegacyEndpoints(opsSnapshot, controller);
+          data = legacyData;
+          confirmedOpIds = legacyData.confirmedOpIds;
+          droppedTempIds = legacyData.droppedTempIds;
+          conflictNotice = legacyData.conflictNotice;
+        } else if (!res.ok) {
+          throw Object.assign(new Error(`Sync HTTP ${res.status}`), { isHttpError: true, status: res.status });
+        } else {
+          data = await safeParseJson(res);
+          const results = Array.isArray(data.results) ? data.results : [];
+          for (const r of results) {
+            if (!r || !r.op_id) continue;
+            confirmedOpIds.push(r.op_id);
+            if (r.status === 'conflict_duplicate') {
+              droppedTempIds.push(r.item_id);
+              conflictNotice = r.error || '同名の学習項目がサーバーに存在したため統合しました';
+            }
           }
         }
 
@@ -1724,10 +1846,18 @@
         }
         return true;
       } catch (err) {
+        if (err && err.status === 401) {
+          logout(true);
+          return false;
+        }
         console.warn('[Sync] Failed, keeping offline state:', err);
         setSyncStatus('offline');
         if (manual) {
-          showToast('サーバーに接続できませんでした（変更は端末に保持されています）');
+          if (err && err.isHttpError) {
+            showToast(`サーバーエラー (HTTP ${err.status}) が発生しました（データは端末に保持されています）`);
+          } else {
+            showToast('サーバーに接続できませんでした（変更は端末に保持されています）');
+          }
         }
         return false;
       } finally {
