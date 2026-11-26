@@ -16,157 +16,9 @@
   <meta name="apple-mobile-web-app-title" content="Ebbinghaus">
   <link rel="apple-touch-icon" href="/icon.svg">
 
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            mono: ['JetBrains Mono', 'Fira Code', 'Courier New', 'monospace'],
-            sans: ['Inter', 'Noto Sans JP', 'sans-serif'],
-          },
-          colors: {
-            lab: {
-              bg: '#080C14',
-              panel: '#0F172A',
-              border: '#1E293B',
-              borderGlow: '#334155',
-              green: '#10B981',
-              cyan: '#06B6D4',
-              red: '#EF4444',
-              yellow: '#F59E0B',
-              text: '#E2E8F0',
-              muted: '#64748B'
-            }
-          }
-        }
-      }
-    }
-  </script>
+  <!-- Local Compiled Stylesheet (100% Offline Ready) -->
+  <link rel="stylesheet" href="/styles.css">
 
-  <!-- Google Fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link
-    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,300;0,400;0,600;0,700;1,400&family=Inter:wght@400;600;700&family=Noto+Sans+JP:wght@400;600;700&display=swap"
-    rel="stylesheet">
-
-  <style>
-    body {
-      font-family: 'Inter', 'Noto Sans JP', sans-serif;
-      background-color: #080C14;
-      color: #E2E8F0;
-      background-image:
-        linear-gradient(to right, rgba(30, 41, 59, 0.25) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(30, 41, 59, 0.25) 1px, transparent 1px);
-      background-size: 24px 24px;
-    }
-
-    /* ==========================================
-       Status Bar & Safe Area Padding
-       ========================================== */
-    :root {
-      --safe-area-top: env(safe-area-inset-top, 0px);
-      --safe-area-bottom: env(safe-area-inset-bottom, 0px);
-    }
-
-    #main-header {
-      padding-top: env(safe-area-inset-top, 0px);
-    }
-
-    /* ネイティブアプリ（Capacitor / PWA Standalone）でのステータスバー被り防止 */
-    body.is-native-app #main-header {
-      padding-top: max(env(safe-area-inset-top, 0px), 36px) !important;
-    }
-    body.is-native-app #auth-screen {
-      padding-top: max(env(safe-area-inset-top, 0px), 32px) !important;
-    }
-    body.is-native-app #initial-loading-screen {
-      padding-top: max(env(safe-area-inset-top, 0px), 32px) !important;
-    }
-
-    .scanline {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-      background: linear-gradient(to bottom, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, 0.15) 50%, rgba(0, 0, 0, 0.15));
-      background-size: 100% 4px;
-      z-index: 99;
-      opacity: 0.4;
-    }
-
-    .lab-panel {
-      background: rgba(15, 23, 42, 0.85);
-      backdrop-filter: blur(8px);
-      border: 1px solid #1E293B;
-      box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.5);
-    }
-
-    .font-mono-lab {
-      font-family: 'JetBrains Mono', monospace;
-    }
-
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
-    }
-
-    ::-webkit-scrollbar-track {
-      background: #080C14;
-    }
-
-    ::-webkit-scrollbar-thumb {
-      background: #1E293B;
-      border-radius: 2px;
-    }
-
-    ::-webkit-scrollbar-thumb:hover {
-      background: #06B6D4;
-    }
-
-    @keyframes pulse-warning {
-      0%, 100% { background-color: #080C14; }
-      50% { background-color: rgba(245, 158, 11, 0.15); }
-    }
-    @keyframes pulse-critical {
-      0%, 100% { background-color: #080C14; }
-      50% { background-color: rgba(239, 68, 68, 0.15); }
-    }
-    .bg-warning-glow {
-      animation: pulse-warning 4s ease-in-out infinite;
-    }
-    .bg-critical-glow {
-      animation: pulse-critical 4s ease-in-out infinite;
-    }
-
-    /* ==========================================
-       Orientation Warning CSS
-       ========================================== */
-    #orientation-warning {
-      display: none;
-      position: fixed;
-      top: 0; left: 0;
-      width: 100vw; height: 100vh;
-      background-color: #080C14;
-      z-index: 2147483647;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      text-align: center;
-      padding: 20px;
-    }
-    body.show-orientation-warning #orientation-warning {
-      display: flex !important;
-    }
-    body.show-orientation-warning > *:not(#orientation-warning) {
-      display: none !important;
-    }
-  </style>
   <script>
     function applyEnvironmentClasses() {
       if (!document.body) return;
@@ -179,7 +31,6 @@
     function handleOrientationChange() {
       if (!document.body) return;
       const isLandscapeMedia = window.matchMedia('(orientation: landscape)').matches;
-      // 横向きの場合に警告表示用クラスを付与
       if (isLandscapeMedia) {
         document.body.classList.add('show-orientation-warning');
       } else {
@@ -187,7 +38,6 @@
       }
       applyEnvironmentClasses();
     }
-    // DOM構築完了時および即時実行
     document.addEventListener('DOMContentLoaded', () => {
       applyEnvironmentClasses();
       handleOrientationChange();
@@ -209,8 +59,7 @@
     <h2 class="text-2xl text-lab-cyan font-mono-lab font-bold mb-4">縦向きでご利用ください</h2>
     <p class="text-lab-muted text-sm font-sans">このアプリケーションは縦画面での利用に最適化されています。<br>端末を縦向きにしてご使用ください。</p>
   </div>
-  <!-- LOADING SCREEN -->
-  
+
   <!-- CUSTOM LOADING SCREEN -->
   <div id="initial-loading-screen" class="fixed inset-0 z-[100] bg-lab-bg flex flex-col items-center justify-center transition-opacity duration-500">
     <div class="relative flex flex-col items-center">
@@ -228,22 +77,21 @@
     </div>
   </div>
 
-
   <div class="scanline"></div>
 
   <!-- HEADER -->
   <header class="border-b border-lab-border bg-lab-bg/90 backdrop-blur z-10 sticky top-0" id="main-header"
     style="display:none;">
-    <div class="max-w-7xl mx-auto px-4 md:px-8 py-4 md:py-6 flex flex-wrap justify-between items-center gap-4">
-      <div class="flex items-center gap-3 md:gap-4 w-full xl:w-auto justify-center xl:justify-start border-b border-lab-cyan/20 xl:border-none pb-4 xl:pb-0 relative group/logo cursor-pointer" onclick="handleHeaderClick()">
+    <div class="max-w-7xl mx-auto px-4 md:px-8 py-3 md:py-5 flex flex-wrap justify-between items-center gap-3">
+      <div class="flex items-center gap-3 md:gap-4 w-full xl:w-auto justify-center xl:justify-start border-b border-lab-cyan/20 xl:border-none pb-2.5 xl:pb-0 relative group/logo cursor-pointer" onclick="handleHeaderClick()">
         <div class="absolute inset-0 bg-lab-cyan/5 blur-2xl -z-10 rounded-full opacity-50 group-hover/logo:opacity-100 transition-opacity duration-700"></div>
         <div class="relative flex items-center justify-center w-5 h-5 flex-shrink-0">
           <div class="absolute inset-0 rounded-full bg-lab-green opacity-50 animate-ping" style="animation-duration: 2s;"></div>
           <div class="w-2.5 h-2.5 rounded-full bg-lab-green shadow-[0_0_12px_#10B981] group-hover/logo:bg-lab-cyan group-hover/logo:shadow-[0_0_15px_#06B6D4] transition-colors duration-500"></div>
         </div>
-        <div class="font-bold text-[24px] sm:text-3xl md:text-4xl tracking-[0.15em] text-white font-mono-lab select-none flex items-center relative z-10">
+        <div class="font-bold text-[22px] sm:text-3xl md:text-4xl tracking-[0.15em] text-white font-mono-lab select-none flex items-center relative z-10">
           <span class="group-hover/logo:text-lab-cyan transition-colors duration-500 drop-shadow-[0_0_5px_rgba(255,255,255,0.2)] group-hover/logo:drop-shadow-[0_0_15px_rgba(6,182,212,0.6)]">EBBINGHAUS</span>
-          <span class="ml-2 px-2 py-0.5 border-2 border-lab-cyan text-lab-cyan bg-lab-cyan/10 rounded-sm text-lg sm:text-xl md:text-2xl drop-shadow-[0_0_8px_rgba(6,182,212,0.4)] group-hover/logo:bg-lab-cyan group-hover/logo:text-black group-hover/logo:drop-shadow-[0_0_20px_rgba(6,182,212,0.9)] transition-all duration-300">.LAB</span>
+          <span class="ml-2 px-2 py-0.5 border-2 border-lab-cyan text-lab-cyan bg-lab-cyan/10 rounded-sm text-base sm:text-xl md:text-2xl drop-shadow-[0_0_8px_rgba(6,182,212,0.4)] group-hover/logo:bg-lab-cyan group-hover/logo:text-black group-hover/logo:drop-shadow-[0_0_20px_rgba(6,182,212,0.9)] transition-all duration-300">.LAB</span>
         </div>
       </div>
 
@@ -272,18 +120,41 @@
         </button>
       </nav>
 
-      <div class="text-xs text-lab-muted hidden lg:flex items-center gap-4 font-mono-lab">
-        <span>USER: <span id="header-username" class="text-white">---</span></span>
-        <span>TIME: <span id="clock" class="text-white">--:--:--</span></span>
-        <span class="text-lab-green border border-lab-green/30 px-2 py-0.5 rounded bg-lab-green/10">ONLINE</span>
+      <!-- SYNC & SESSION STATUS BAR (VISIBLE ON BOTH MOBILE AND DESKTOP) -->
+      <div class="w-full xl:w-auto flex items-center justify-between lg:justify-end gap-2 sm:gap-3 text-[11px] sm:text-xs text-lab-muted font-mono-lab">
+        <div class="hidden lg:flex items-center gap-3">
+          <span>USER: <span id="header-username" class="text-white">---</span></span>
+          <span>TIME: <span id="clock" class="text-white">--:--:--</span></span>
+        </div>
+        <div class="flex items-center gap-2 ml-auto xl:ml-0 w-full lg:w-auto justify-between lg:justify-end">
+          <div class="flex items-center gap-2">
+            <span id="sync-status-badge"
+              class="inline-flex items-center gap-1.5 text-lab-green border border-lab-green/30 px-2 py-0.5 rounded bg-lab-green/10 font-bold">
+              <span id="sync-status-dot" class="w-1.5 h-1.5 rounded-full bg-lab-green"></span>
+              <span id="sync-status-text">ONLINE</span>
+            </span>
+            <span id="sync-pending-badge"
+              class="hidden text-[10px] font-bold text-lab-yellow bg-lab-yellow/10 border border-lab-yellow/40 px-2 py-0.5 rounded">
+              未同期 0件
+            </span>
+          </div>
+          <button type="button" id="manual-sync-btn" onclick="handleManualSync()"
+            title="サーバーと手動同期"
+            class="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded border border-lab-border bg-lab-panel hover:border-lab-cyan hover:text-lab-cyan text-lab-text transition active:scale-95">
+            <svg id="manual-sync-icon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15">
+              </path>
+            </svg>
+            <span>同期</span>
+          </button>
+        </div>
       </div>
     </div>
   </header>
 
   <!-- MAIN CONTENT AREA -->
   <main class="flex flex-col flex-1 max-w-7xl w-full mx-auto p-4 md:p-8 pb-[calc(80px_+_env(safe-area-inset-bottom,0px))] md:pb-8 relative z-0 overflow-hidden min-h-0">
-
-
 
     <!-- ==================== AUTH VIEW (LOGIN/REGISTER) ==================== -->
     <section id="view-auth" class="min-h-[70vh] flex items-center justify-center">
@@ -346,10 +217,10 @@
     <!-- ==================== 01. DASHBOARD VIEW ==================== -->
     <section id="view-dashboard" class="hidden flex-col flex-1 min-h-0 gap-2 md:gap-3 overflow-y-auto overflow-x-hidden">
 
-      <!-- Animated Forgetting Curve -->
+      <!-- Animated 6-Step Ebbinghaus Forgetting Curve -->
       <div onclick="showEbbinghausExplanation()" class="lab-panel p-2 md:p-4 rounded relative overflow-hidden border-t-2 border-t-lab-cyan shadow-xl cursor-pointer flex-none md:h-[45%] flex flex-col">
         <div class="w-full flex-1 relative flex items-center justify-center min-h-0">
-          <svg id="ebbinghaus-svg" viewBox="30 -5 920 530" class="w-full h-auto md:w-full md:h-full drop-shadow-lg" preserveAspectRatio="xMidYMid meet" style="display:block; max-height: 100%;">
+          <svg id="ebbinghaus-svg" viewBox="20 -5 930 535" class="w-full h-auto md:w-full md:h-full drop-shadow-lg" preserveAspectRatio="xMidYMid meet" style="display:block; max-height: 100%;">
             <defs>
               <linearGradient id="curveGrad1" x1="0%" y1="0%" x2="100%" y2="0%">
                 <stop offset="0%" stop-color="#EF4444" />
@@ -367,172 +238,144 @@
                 <stop offset="0%" stop-color="#06B6D4" />
                 <stop offset="100%" stop-color="#EC4899" />
               </linearGradient>
+              <linearGradient id="curveGrad5" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#EC4899" />
+                <stop offset="100%" stop-color="#10B981" />
+              </linearGradient>
 
               <style>
                 .draw-line {
                   stroke-dasharray: 1200;
                   stroke-dashoffset: 1200;
-                  animation: draw 3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+                  animation: draw 2.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
                 }
-
-                .delay-1 {
-                  animation-delay: 1.5s;
-                }
-
-                .delay-2 {
-                  animation-delay: 3.0s;
-                }
-
-                .delay-3 {
-                  animation-delay: 4.5s;
-                }
+                .delay-1 { animation-delay: 1.0s; }
+                .delay-2 { animation-delay: 2.0s; }
+                .delay-3 { animation-delay: 3.0s; }
+                .delay-4 { animation-delay: 4.0s; }
+                .delay-5 { animation-delay: 5.0s; }
+                .delay-6 { animation-delay: 6.0s; }
 
                 .fade-in {
                   opacity: 0;
-                  animation: fadeIn 0.5s ease forwards;
+                  animation: fadeIn 0.45s ease forwards;
                 }
-
-                .delay-fade-1 {
-                  animation-delay: 1.3s;
-                }
-
-                .delay-fade-2 {
-                  animation-delay: 2.8s;
-                }
-
-                .delay-fade-3 {
-                  animation-delay: 4.3s;
-                }
-
-                .delay-fade-4 {
-                  animation-delay: 5.8s;
-                }
-
-                .delay-fade-5 {
-                  animation-delay: 7.3s;
-                }
-
-                .delay-4 {
-                  animation-delay: 6.0s;
-                }
-
+                .delay-fade-1 { animation-delay: 0.9s; }
+                .delay-fade-2 { animation-delay: 1.9s; }
+                .delay-fade-3 { animation-delay: 2.9s; }
+                .delay-fade-4 { animation-delay: 3.9s; }
+                .delay-fade-5 { animation-delay: 4.9s; }
+                .delay-fade-6 { animation-delay: 5.9s; }
 
                 @keyframes draw {
-                  to {
-                    stroke-dashoffset: 0;
-                  }
+                  to { stroke-dashoffset: 0; }
                 }
-
                 @keyframes fadeIn {
-                  to {
-                    opacity: 1;
-                  }
+                  to { opacity: 1; }
                 }
-
                 @keyframes pulse-dot {
-
-                  0%,
-                  100% {
-                    transform: scale(1);
-                    opacity: 1;
-                  }
-
-                  50% {
-                    transform: scale(1.5);
-                    opacity: 0.5;
-                  }
+                  0%, 100% { transform: scale(1); opacity: 1; }
+                  50% { transform: scale(1.45); opacity: 0.55; }
                 }
-
                 .dot-animate {
                   animation: pulse-dot 2s infinite;
                 }
               </style>
             </defs>
 
-            <!-- Grid lines & Axes -->
+            <!-- Grid lines -->
             <g stroke="#1E293B" stroke-width="1" stroke-dasharray="4 4">
-              <line x1="100" y1="20" x2="880" y2="20" />
-              <line x1="100" y1="130" x2="880" y2="130" />
-              <line x1="100" y1="240" x2="880" y2="240" />
-              <line x1="100" y1="350" x2="880" y2="350" />
-              <line x1="100" y1="460" x2="880" y2="460" />
-            </g>
-            <g stroke="#334155" stroke-width="2">
-              <line x1="100" y1="20" x2="100" y2="460" />
-              <line x1="100" y1="460" x2="890" y2="460" />
+              <line x1="100" y1="20" x2="910" y2="20" />
+              <line x1="100" y1="130" x2="910" y2="130" />
+              <line x1="100" y1="240" x2="910" y2="240" stroke="#334155" />
+              <line x1="100" y1="350" x2="910" y2="350" />
+              <line x1="100" y1="460" x2="910" y2="460" />
             </g>
 
             <!-- Axes Labels -->
             <g fill="#64748B" font-size="12" class="font-mono-lab">
-              <!-- Y Axis (Retention) -->
               <text x="90" y="24" text-anchor="end">100%</text>
               <text x="90" y="134" text-anchor="end">75%</text>
-              <text x="90" y="244" text-anchor="end">50%</text>
+              <text x="90" y="244" text-anchor="end" fill="#94A3B8">50%</text>
               <text x="90" y="354" text-anchor="end">25%</text>
               <text x="90" y="464" text-anchor="end">0%</text>
             </g>
 
             <!-- X and Y Axis Lines -->
-            <line x1="100" y1="460" x2="890" y2="460" stroke="#475569" stroke-width="2" />
+            <line x1="100" y1="460" x2="910" y2="460" stroke="#475569" stroke-width="2" />
             <line x1="100" y1="20" x2="100" y2="460" stroke="#475569" stroke-width="2" />
 
-            <!-- Axis Labels & Ticks -->
-            <!-- Ticks -->
+            <!-- Axis Labels & Ticks (6-Stage Intervals: 1h / 9h / 1d / 2d / 6d / 31d) -->
             <line x1="100" y1="460" x2="100" y2="468" stroke="#475569" stroke-width="2" />
-            <text x="100" y="492" fill="#94A3B8" font-size="12" text-anchor="middle">Day 0</text>
-            
-            <line x1="152" y1="460" x2="152" y2="468" stroke="#475569" stroke-width="2" />
-            <text x="152" y="492" fill="#E2E8F0" font-size="13" text-anchor="middle" font-weight="bold">Day 1</text>
-            
-            <line x1="256" y1="460" x2="256" y2="468" stroke="#475569" stroke-width="2" />
-            <text x="256" y="492" fill="#E2E8F0" font-size="13" text-anchor="middle" font-weight="bold">Day 3</text>
-            
-            <line x1="464" y1="460" x2="464" y2="468" stroke="#475569" stroke-width="2" />
-            <text x="464" y="492" fill="#E2E8F0" font-size="13" text-anchor="middle" font-weight="bold">Day 7</text>
-            
-            <line x1="828" y1="460" x2="828" y2="468" stroke="#475569" stroke-width="2" />
-            <text x="828" y="492" fill="#E2E8F0" font-size="13" text-anchor="middle" font-weight="bold">Day 14</text>
+            <text x="100" y="488" fill="#94A3B8" font-size="12" text-anchor="middle" class="font-mono-lab">Start</text>
 
-            <text x="464" y="515" fill="#E2E8F0" font-size="14" font-weight="bold" text-anchor="middle">Time (Days)</text>
-            <text x="50" y="240" fill="#E2E8F0" font-size="14" font-weight="bold" text-anchor="middle" transform="rotate(-90 50 240)">Retention (%)</text>
-            
-            <!-- Clip Path to keep curves within graph bounds -->
+            <line x1="215" y1="460" x2="215" y2="468" stroke="#475569" stroke-width="2" />
+            <text x="215" y="488" fill="#E2E8F0" font-size="12" text-anchor="middle" font-weight="bold" class="font-mono-lab">1h</text>
+
+            <line x1="330" y1="460" x2="330" y2="468" stroke="#475569" stroke-width="2" />
+            <text x="330" y="488" fill="#E2E8F0" font-size="12" text-anchor="middle" font-weight="bold" class="font-mono-lab">9h</text>
+
+            <line x1="445" y1="460" x2="445" y2="468" stroke="#475569" stroke-width="2" />
+            <text x="445" y="488" fill="#E2E8F0" font-size="12" text-anchor="middle" font-weight="bold" class="font-mono-lab">1d</text>
+
+            <line x1="565" y1="460" x2="565" y2="468" stroke="#475569" stroke-width="2" />
+            <text x="565" y="488" fill="#E2E8F0" font-size="12" text-anchor="middle" font-weight="bold" class="font-mono-lab">2d</text>
+
+            <line x1="695" y1="460" x2="695" y2="468" stroke="#475569" stroke-width="2" />
+            <text x="695" y="488" fill="#E2E8F0" font-size="12" text-anchor="middle" font-weight="bold" class="font-mono-lab">6d</text>
+
+            <line x1="845" y1="460" x2="845" y2="468" stroke="#10B981" stroke-width="2" />
+            <text x="845" y="488" fill="#10B981" font-size="12" text-anchor="middle" font-weight="bold" class="font-mono-lab">31d ✓</text>
+
+            <text x="505" y="518" fill="#E2E8F0" font-size="13" font-weight="bold" text-anchor="middle" class="font-mono-lab">Review Cycle (1h → 9h → 1d → 2d → 6d → 31d)</text>
+            <text x="45" y="240" fill="#E2E8F0" font-size="13" font-weight="bold" text-anchor="middle" transform="rotate(-90 45 240)" class="font-mono-lab">Retention (%)</text>
+
+            <!-- Clip Path -->
             <clipPath id="graphClip">
-              <rect x="90" y="0" width="810" height="465" />
+              <rect x="95" y="0" width="820" height="465" />
             </clipPath>
 
             <g clip-path="url(#graphClip)">
               <!-- Curve Continuations (Dotted - No Review) -->
-              <!-- Tangents carefully calculated to match exactly with the solid curves for a smooth continuation -->
-              <path class="fade-in delay-fade-1" d="M 152 298.1 Q 221.3 460 1000 460" fill="none" stroke="#64748B" stroke-width="2" stroke-dasharray="6 6" stroke-linecap="round" />
-              <path class="fade-in delay-fade-2" d="M 256 211.5 Q 563 460 2300 460" fill="none" stroke="#64748B" stroke-width="2" stroke-dasharray="6 6" stroke-linecap="round" />
-              <path class="fade-in delay-fade-3" d="M 464 165.1 Q 1207 460 2000 460" fill="none" stroke="#64748B" stroke-width="2" stroke-dasharray="6 6" stroke-linecap="round" />
-              <path class="fade-in delay-fade-4" d="M 828 184.1 Q 1618 460 2500 460" fill="none" stroke="#64748B" stroke-width="2" stroke-dasharray="6 6" stroke-linecap="round" />
-              <!-- Solid Curves -->
-              <!-- Initial -->
-              <path class="draw-line" d="M 100 20 Q 110 200 152 298.1" fill="none" stroke="url(#curveGrad1)" stroke-width="4" stroke-linecap="round" />
-              
-              <!-- Review 1 -->
-              <line class="fade-in delay-fade-1" x1="152" y1="298.1" x2="152" y2="20" stroke="#10B981" stroke-width="2" stroke-dasharray="4" />
-              <circle class="fade-in delay-fade-1 dot-animate" cx="152" cy="20" r="5" fill="#10B981" style="transform-origin: 152px 20px" />
-              <path class="draw-line delay-1" d="M 152 20 Q 180 150 256 211.5" fill="none" stroke="url(#curveGrad2)" stroke-width="4" stroke-linecap="round" />
+              <path class="fade-in delay-fade-1" d="M 215 240 Q 260 390 360 460" fill="none" stroke="#64748B" stroke-width="1.5" stroke-dasharray="5 5" stroke-linecap="round" />
+              <path class="fade-in delay-fade-2" d="M 330 240 Q 400 395 530 460" fill="none" stroke="#64748B" stroke-width="1.5" stroke-dasharray="5 5" stroke-linecap="round" />
+              <path class="fade-in delay-fade-3" d="M 445 240 Q 545 400 720 460" fill="none" stroke="#64748B" stroke-width="1.5" stroke-dasharray="5 5" stroke-linecap="round" />
+              <path class="fade-in delay-fade-4" d="M 565 240 Q 700 400 900 460" fill="none" stroke="#64748B" stroke-width="1.5" stroke-dasharray="5 5" stroke-linecap="round" />
+              <path class="fade-in delay-fade-5" d="M 695 240 Q 820 390 1040 460" fill="none" stroke="#64748B" stroke-width="1.5" stroke-dasharray="5 5" stroke-linecap="round" />
 
-              <!-- Review 2 -->
-              <line class="fade-in delay-fade-2" x1="256" y1="211.5" x2="256" y2="20" stroke="#3B82F6" stroke-width="2" stroke-dasharray="4" />
-              <circle class="fade-in delay-fade-2 dot-animate" cx="256" cy="20" r="5" fill="#3B82F6" style="transform-origin: 256px 20px" />
-              <path class="draw-line delay-2" d="M 256 20 Q 300 100 464 165.1" fill="none" stroke="url(#curveGrad3)" stroke-width="4" stroke-linecap="round" />
+              <!-- Initial decay to 50% at 1h -->
+              <path class="draw-line" d="M 100 20 Q 125 180 215 240" fill="none" stroke="url(#curveGrad1)" stroke-width="3.5" stroke-linecap="round" />
 
-              <!-- Review 3 -->
-              <line class="fade-in delay-fade-3" x1="464" y1="165.1" x2="464" y2="20" stroke="#6366F1" stroke-width="2" stroke-dasharray="4" />
-              <circle class="fade-in delay-fade-3 dot-animate" cx="464" cy="20" r="5" fill="#6366F1" style="transform-origin: 464px 20px" />
-              <path class="draw-line delay-3" d="M 464 20 Q 530 80 828 184.1" fill="none" stroke="url(#curveGrad4)" stroke-width="4" stroke-linecap="round" />
+              <!-- Review 1 (1h) -->
+              <line class="fade-in delay-fade-1" x1="215" y1="240" x2="215" y2="20" stroke="#F59E0B" stroke-width="2" stroke-dasharray="4" />
+              <circle class="fade-in delay-fade-1 dot-animate" cx="215" cy="20" r="4.5" fill="#F59E0B" style="transform-origin: 215px 20px" />
+              <path class="draw-line delay-1" d="M 215 20 Q 250 155 330 240" fill="none" stroke="url(#curveGrad2)" stroke-width="3.5" stroke-linecap="round" />
 
-              <!-- Review 4 (Restored) -->
-              <line class="fade-in delay-fade-4" x1="828" y1="184.1" x2="828" y2="20" stroke="#EC4899" stroke-width="2" stroke-dasharray="4" />
-              <circle class="fade-in delay-fade-4 dot-animate" cx="828" cy="20" r="5" fill="#EC4899" style="transform-origin: 828px 20px" />
-              <path class="draw-line delay-4" d="M 828 20 Q 3633 460 8000 460" fill="none" stroke="url(#curveGrad4)" stroke-width="4" stroke-linecap="round" />
+              <!-- Review 2 (9h) -->
+              <line class="fade-in delay-fade-2" x1="330" y1="240" x2="330" y2="20" stroke="#10B981" stroke-width="2" stroke-dasharray="4" />
+              <circle class="fade-in delay-fade-2 dot-animate" cx="330" cy="20" r="4.5" fill="#10B981" style="transform-origin: 330px 20px" />
+              <path class="draw-line delay-2" d="M 330 20 Q 370 140 445 240" fill="none" stroke="url(#curveGrad3)" stroke-width="3.5" stroke-linecap="round" />
+
+              <!-- Review 3 (1d) -->
+              <line class="fade-in delay-fade-3" x1="445" y1="240" x2="445" y2="20" stroke="#06B6D4" stroke-width="2" stroke-dasharray="4" />
+              <circle class="fade-in delay-fade-3 dot-animate" cx="445" cy="20" r="4.5" fill="#06B6D4" style="transform-origin: 445px 20px" />
+              <path class="draw-line delay-3" d="M 445 20 Q 495 130 565 240" fill="none" stroke="url(#curveGrad3)" stroke-width="3.5" stroke-linecap="round" />
+
+              <!-- Review 4 (2d) -->
+              <line class="fade-in delay-fade-4" x1="565" y1="240" x2="565" y2="20" stroke="#3B82F6" stroke-width="2" stroke-dasharray="4" />
+              <circle class="fade-in delay-fade-4 dot-animate" cx="565" cy="20" r="4.5" fill="#3B82F6" style="transform-origin: 565px 20px" />
+              <path class="draw-line delay-4" d="M 565 20 Q 625 120 695 240" fill="none" stroke="url(#curveGrad4)" stroke-width="3.5" stroke-linecap="round" />
+
+              <!-- Review 5 (6d) -->
+              <line class="fade-in delay-fade-5" x1="695" y1="240" x2="695" y2="20" stroke="#EC4899" stroke-width="2" stroke-dasharray="4" />
+              <circle class="fade-in delay-fade-5 dot-animate" cx="695" cy="20" r="4.5" fill="#EC4899" style="transform-origin: 695px 20px" />
+              <path class="draw-line delay-5" d="M 695 20 Q 765 110 845 240" fill="none" stroke="url(#curveGrad5)" stroke-width="3.5" stroke-linecap="round" />
+
+              <!-- Review 6 (31d -> Long-Term Mastery) -->
+              <line class="fade-in delay-fade-6" x1="845" y1="240" x2="845" y2="20" stroke="#10B981" stroke-width="2.5" stroke-dasharray="4" />
+              <circle class="fade-in delay-fade-6 dot-animate" cx="845" cy="20" r="5.5" fill="#10B981" style="transform-origin: 845px 20px" />
+              <path class="draw-line delay-6" d="M 845 20 Q 885 42 910 55" fill="none" stroke="#10B981" stroke-width="3.5" stroke-linecap="round" />
             </g>
-
           </svg>
         </div>
       </div>
@@ -582,7 +425,7 @@
         <div class="lab-panel p-2 rounded relative overflow-hidden flex flex-col justify-between">
           <div>
             <div class="text-[10px] text-lab-muted font-bold font-mono-lab">AVG_STRENGTH</div>
-            <div class="text-xl md:text-2xl font-bold text-white font-mono-lab" id="metric-avg-strength">0.0%</div>
+            <div class="text-xl md:text-2xl font-bold text-white font-mono-lab" id="metric-avg-strength">0%</div>
           </div>
           <div class="w-full bg-lab-border rounded-full h-1 mt-1 overflow-hidden">
             <div id="metric-strength-bar" class="bg-white h-full w-0 transition-all duration-500"></div>
@@ -647,10 +490,11 @@
           <table class="w-full text-left text-xs font-semibold">
             <thead class="bg-lab-bg text-lab-muted uppercase border-b border-lab-border font-mono-lab">
               <tr>
-                <th class="p-3">STATUS</th>
+                <th class="p-3">STATUS / STEP</th>
                 <th class="p-3">TOPIC</th>
                 <th class="p-3">MEMO</th>
                 <th class="p-3">MASTERY</th>
+                <th class="p-3">RETENTION</th>
                 <th class="p-3">NEXT DUE</th>
                 <th class="p-3 text-right">ACTION</th>
               </tr>
@@ -801,6 +645,34 @@
         </div>
 
         <div class="space-y-4">
+          <!-- Offline Sync Diagnostics -->
+          <div class="p-4 border border-lab-border bg-lab-bg rounded space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-white font-mono-lab flex items-center gap-2">
+                <span class="inline-block w-2 h-2 rounded-full bg-lab-green"></span>
+                OFFLINE SYNC DIAGNOSTICS
+              </h3>
+              <button type="button" onclick="handleManualSync()"
+                class="bg-lab-panel border border-lab-cyan text-lab-cyan hover:bg-lab-cyan hover:text-black font-bold text-xs px-3 py-1.5 rounded transition">
+                今すぐ差分同期
+              </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs font-mono-lab pt-1">
+              <div class="p-2 bg-lab-panel/60 rounded border border-lab-border/50">
+                <span class="text-lab-muted block text-[10px]">PENDING_OUTBOX</span>
+                <span id="debug-outbox-count" class="text-lab-yellow font-bold">0 ops</span>
+              </div>
+              <div class="p-2 bg-lab-panel/60 rounded border border-lab-border/50">
+                <span class="text-lab-muted block text-[10px]">LAST_SYNCED_UTC</span>
+                <span id="debug-last-synced" class="text-white font-bold">未同期</span>
+              </div>
+              <div class="p-2 bg-lab-panel/60 rounded border border-lab-border/50">
+                <span class="text-lab-muted block text-[10px]">CACHED_ITEMS</span>
+                <span id="debug-cached-count" class="text-lab-cyan font-bold">0 items</span>
+              </div>
+            </div>
+          </div>
+
           <!-- Notification Test -->
           <div class="p-4 border border-lab-border bg-lab-bg rounded space-y-3">
             <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
@@ -833,11 +705,11 @@
           <!-- Clear LocalStorage -->
           <div class="p-4 border border-lab-border bg-lab-bg rounded flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div>
-              <h3 class="text-sm font-bold text-lab-red font-mono-lab">CLEAR LOCALSTORAGE</h3>
-              <p class="text-xs text-lab-muted mt-1">トークン等をすべて破棄してログアウトします。</p>
+              <h3 class="text-sm font-bold text-lab-red font-mono-lab">CLEAR LOCAL DATA & LOGOUT</h3>
+              <p class="text-xs text-lab-muted mt-1">トークン・ローカルキャッシュ等をすべて破棄してログアウトします。</p>
             </div>
-            <button onclick="logout()" class="bg-lab-red text-white hover:bg-red-500 font-bold text-xs px-4 py-2 rounded transition whitespace-nowrap">
-              クリア
+            <button onclick="logout(true)" class="bg-lab-red text-white hover:bg-red-500 font-bold text-xs px-4 py-2 rounded transition whitespace-nowrap">
+              強制クリア
             </button>
           </div>
         </div>
@@ -886,7 +758,7 @@
       <span class="text-[10px] font-bold font-mono-lab">ACCOUNT</span>
     </button>
     <button onclick="switchView('debug')" id="mob-tab-debug"
-      class="hidden flex-1 py-3 transition text-lab-muted hover:text-white flex-col items-center justify-center gap-1 relative">
+      class="hidden flex-1 py-3 transition text-lab-muted hover:text-white flex flex-col items-center justify-center gap-1 relative">
       <svg class="w-6 h-6 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path>
       </svg>
@@ -1092,6 +964,10 @@
     </div>
   </div>
 
+  <!-- LOCAL ENGINE & OFFLINE STORE -->
+  <script src="/ebbinghaus-engine.js"></script>
+  <script src="/offline-store.js"></script>
+
   <!-- SCRIPT LOGIC -->
   <script>
     // Intercept fetch to support VS Code Live Server (localhost only) & Capacitor Native App
@@ -1132,26 +1008,24 @@
           id: NOTIFICATION_CHANNEL_ID,
           name: '復習リマインダー',
           description: 'エビングハウスの忘却曲線に基づく復習タイミングをお知らせします',
-          importance: 5, // MAX: ポップアップ・音・バイブレーション
-          visibility: 1, // PUBLIC: ロック画面にも表示
+          importance: 5,
+          visibility: 1,
           vibration: true,
           sound: 'default'
         });
-        console.log('[LocalNotifications] Notification channel ensured');
       } catch (e) {
         console.warn('[LocalNotifications] createChannel error:', e);
       }
     }
 
-    // グループ化されたタスクに応じた通知タイトル・本文を生成（1行目「復習の時間です！」、2行目以降にタスク名を並べる）
     function formatGroupNotification(tasks) {
       const validTasks = tasks || [];
       const count = validTasks.length;
 
       if (count === 0) {
         return {
-          title: "復習の時間です！",
-          body: "学習記録を確認しましょう。"
+          title: '復習の時間です！',
+          body: '学習記録を確認しましょう。'
         };
       }
 
@@ -1164,7 +1038,7 @@
       }
 
       return {
-        title: "復習の時間です！",
+        title: '復習の時間です！',
         body: lines.join('\n')
       };
     }
@@ -1196,15 +1070,15 @@
           const res = await LN.requestPermissions();
           return res?.display === 'granted';
         } catch (e) {
-          console.warn("LocalNotifications permission error:", e);
+          console.warn('LocalNotifications permission error:', e);
         }
       }
-      if ("Notification" in window) {
+      if ('Notification' in window) {
         try {
           const perm = await Notification.requestPermission();
-          return perm === "granted";
+          return perm === 'granted';
         } catch (e) {
-          console.warn("Web Notification permission error:", e);
+          console.warn('Web Notification permission error:', e);
         }
       }
       return false;
@@ -1228,7 +1102,6 @@
             if (options.autoCancel !== undefined) notif.autoCancel = options.autoCancel;
             if (options.extra) notif.extra = options.extra;
 
-            // delaySeconds が指定されている場合のみ schedule を設定（即時通知の時は schedule を省略することでAlarmManagerを介さず即時表示）
             if (options.delaySeconds && options.delaySeconds > 0) {
               notif.schedule = { at: new Date(Date.now() + options.delaySeconds * 1000), allowWhileIdle: true };
             }
@@ -1239,11 +1112,11 @@
             return;
           }
         } catch (e) {
-          console.warn("Local notification send error:", e);
+          console.warn('Local notification send error:', e);
         }
       }
 
-      if ("Notification" in window && Notification.permission === "granted") {
+      if ('Notification' in window && Notification.permission === 'granted') {
         try {
           if ('serviceWorker' in navigator) {
             const reg = await navigator.serviceWorker.ready.catch(() => null);
@@ -1258,54 +1131,49 @@
           }
           new Notification(title, { body: body, icon: '/icon.svg' });
         } catch (e) {
-          console.error("Web notification failed:", e);
+          console.error('Web notification failed:', e);
         }
       }
     }
 
     let lastDueAlertTimestamp = 0;
 
-    // クワイエットアワー（夜間通知停止時間帯）の設定取得（デフォルト: 00:00〜06:00 で有効）
     function getQuietHoursConfig() {
       if (!currentUser) {
-        return { enabled: true, start: "00:00", end: "06:00" };
+        return { enabled: true, start: '00:00', end: '06:00' };
       }
       const enabledKey = 'quiet_hours_enabled_' + currentUser.username;
       const startKey = 'quiet_hours_start_' + currentUser.username;
       const endKey = 'quiet_hours_end_' + currentUser.username;
 
       const rawEnabled = localStorage.getItem(enabledKey);
-      const enabled = rawEnabled === null ? true : rawEnabled === 'true'; // デフォルトで有効 (true)
-      const start = localStorage.getItem(startKey) || "00:00"; // デフォルトで 00:00
-      const end = localStorage.getItem(endKey) || "06:00";     // デフォルトで 06:00
+      const enabled = rawEnabled === null ? true : rawEnabled === 'true';
+      const start = localStorage.getItem(startKey) || '00:00';
+      const end = localStorage.getItem(endKey) || '06:00';
 
       return { enabled, start, end };
     }
 
-    // 指定日時がクワイエットアワー（通知停止時間帯）に含まれるか判定
     function isTimeInQuietHours(date, config) {
       if (!config || !config.enabled) return false;
-      const [sH, sM] = (config.start || "00:00").split(':').map(Number);
-      const [eH, eM] = (config.end || "06:00").split(':').map(Number);
+      const [sH, sM] = (config.start || '00:00').split(':').map(Number);
+      const [eH, eM] = (config.end || '06:00').split(':').map(Number);
       const startMinutes = sH * 60 + sM;
       const endMinutes = eH * 60 + eM;
       if (startMinutes === endMinutes) return false;
 
       const currentMinutes = date.getHours() * 60 + date.getMinutes();
       if (startMinutes < endMinutes) {
-        // 同日内の範囲（例: 00:00 〜 06:00）
         return currentMinutes >= startMinutes && currentMinutes < endMinutes;
       } else {
-        // 日跨ぎの範囲（例: 23:00 〜 07:00）
         return currentMinutes >= startMinutes || currentMinutes < endMinutes;
       }
     }
 
-    // 夜間（通知停止時間帯）に予定された日時を、通知再開時刻（翌朝などの終了時刻）にシフト
     function adjustForQuietHours(date, config) {
       if (!config || !config.enabled) return new Date(date);
-      const [sH, sM] = (config.start || "00:00").split(':').map(Number);
-      const [eH, eM] = (config.end || "06:00").split(':').map(Number);
+      const [sH, sM] = (config.start || '00:00').split(':').map(Number);
+      const [eH, eM] = (config.end || '06:00').split(':').map(Number);
       const startMinutes = sH * 60 + sM;
       const endMinutes = eH * 60 + eM;
       if (startMinutes === endMinutes) return new Date(date);
@@ -1314,13 +1182,11 @@
       const adjusted = new Date(date);
 
       if (startMinutes < endMinutes) {
-        // 同日内の範囲（例: 00:00 〜 06:00）
         if (currentMinutes >= startMinutes && currentMinutes < endMinutes) {
           adjusted.setHours(eH, eM, 0, 0);
           return adjusted;
         }
       } else {
-        // 日跨ぎの範囲（例: 23:00 〜 06:00）
         if (currentMinutes >= startMinutes) {
           adjusted.setDate(adjusted.getDate() + 1);
           adjusted.setHours(eH, eM, 0, 0);
@@ -1366,8 +1232,8 @@
       const endInput = document.getElementById('quiet-hours-end');
       if (!startInput || !endInput) return;
 
-      const start = startInput.value || "00:00";
-      const end = endInput.value || "06:00";
+      const start = startInput.value || '00:00';
+      const end = endInput.value || '06:00';
 
       const startKey = 'quiet_hours_start_' + currentUser.username;
       const endKey = 'quiet_hours_end_' + currentUser.username;
@@ -1379,18 +1245,15 @@
       showToast(`通知停止時間帯を ${start} 〜 ${end} に更新しました`);
     }
 
-    // 前後・近接する復習通知を1回にまとめるためのヘルパー関数（夜間停止も加味）
     function groupNotificationTasks(activeItems, nowMs) {
       const quietConfig = getQuietHoursConfig();
       const validTasks = [];
 
       for (const item of (activeItems || [])) {
-        if (!item.next_review_due || item.is_completed === 1) continue;
-        const dueStr = String(item.next_review_due);
-        const dueStrUtc = dueStr.endsWith('Z') ? dueStr : dueStr.replace(' ', 'T') + 'Z';
-        const originalDueDate = new Date(dueStrUtc);
+        if (!item.next_review_due || item.is_completed === 1 || item.deleted_at) continue;
+        const originalDueDate = EbbinghausEngine.parseUtcTimestamp(item.next_review_due);
+        if (!originalDueDate) continue;
 
-        // 夜間通知停止時間帯にかかる場合は、通知再開時刻（例: 朝06:00）にシフト
         const effectiveDueDate = adjustForQuietHours(originalDueDate, quietConfig);
         const effectiveDueMs = effectiveDueDate.getTime();
 
@@ -1404,11 +1267,10 @@
         }
       }
 
-      // 期日の昇順にソート
       validTasks.sort((a, b) => a.dueMs - b.dueMs);
 
-      const BATCH_GAP_MS = 30 * 60 * 1000; // 直前・直後が30分以内なら同一グループに束ねる
-      const MAX_BATCH_SPAN_MS = 60 * 60 * 1000; // 1グループの最大期間は60分に制限
+      const BATCH_GAP_MS = 30 * 60 * 1000;
+      const MAX_BATCH_SPAN_MS = 60 * 60 * 1000;
 
       const groups = [];
       let currentGroup = null;
@@ -1448,7 +1310,6 @@
       if (!currentUser) return;
       const prefKey = 'notifications_enabled_' + currentUser.username;
       const localPref = localStorage.getItem(prefKey);
-      // 未設定(null)の場合はデフォルトでON (true)
       const isEnabled = localPref === null ? true : localPref === 'true';
       if (localPref === null) {
         localStorage.setItem(prefKey, 'true');
@@ -1460,23 +1321,17 @@
       try {
         await ensureNotificationChannel();
 
-        // 通知がオフの場合は保留中スケジュールを全削除
         if (!isEnabled) {
           const pending = await LN.getPending();
           if (pending?.notifications?.length > 0) {
             await LN.cancel({ notifications: pending.notifications });
-            console.log('[LocalNotifications] 全ての通知スケジュールをキャンセルしました。');
           }
           return;
         }
 
         const hasPerm = await requestAppNotificationPermission();
-        if (!hasPerm) {
-          console.warn('[LocalNotifications] Permission not granted');
-          return;
-        }
+        if (!hasPerm) return;
 
-        // 既存の保留中スケジュールをクリア
         const pending = await LN.getPending();
         if (pending?.notifications?.length > 0) {
           await LN.cancel({ notifications: pending.notifications });
@@ -1487,14 +1342,11 @@
         const nowMs = now.getTime();
         const quietConfig = getQuietHoursConfig();
 
-        const activeItems = (itemsState || []).filter(item => item.is_completed === 0 && item.next_review_due);
-
-        // 1. 未来の復習タスクを近接グループごとにまとめて1回でスケジュール（夜間帯は朝6時以降にシフト済み）
+        const activeItems = (itemsState || []).filter(item => !item.deleted_at && item.is_completed === 0 && item.next_review_due);
         const notificationGroups = groupNotificationTasks(activeItems, nowMs);
 
         notificationGroups.forEach((group, index) => {
           const { title, body } = formatGroupNotification(group.tasks);
-          // グループ固有のIDを生成
           const groupHashKey = `ebbinghaus_group_${group.tasks[0].id}_cnt${group.tasks.length}_time${group.scheduleMs}`;
           const notifId = (hashStringToInt(groupHashKey) % 800000) + 100000;
 
@@ -1510,9 +1362,7 @@
             extra: { type: 'review_future_group' }
           });
 
-          // 予定時刻後も復習されない場合に備え、グループ単位で+30分ごとのスヌーズをスケジュール（タスク実施まで継続）
-          // スヌーズ時刻が夜間（停止時間帯）にかかる場合は除外
-          if (index < 5) { // 端末リソースを考慮し直近5グループに適用
+          if (index < 5) {
             for (let step = 1; step <= 6; step++) {
               const snoozeTime = new Date(group.scheduleMs + step * 30 * 60 * 1000);
               if (isTimeInQuietHours(snoozeTime, quietConfig)) {
@@ -1534,13 +1384,11 @@
           }
         });
 
-        // 2. すでに期限が来ている（DUE）未完了タスクの処理（タスク実施するまで通知バーに常駐 & 継続リマインド）
-        const dueItems = (dueItemsState || []).filter(i => i.is_completed === 0);
+        const dueItems = (dueItemsState || []).filter(i => !i.deleted_at && i.is_completed === 0);
         if (dueItems.length > 0) {
           const dueNotif = formatGroupNotification(dueItems);
           const isQuietNow = isTimeInQuietHours(now, quietConfig);
 
-          // 現在が夜間停止時間帯でなければ、通知バーに常駐する通知（ongoing: true, autoCancel: false）を即座に表示/更新
           if (!isQuietNow) {
             await sendAppNotification(dueNotif.title, dueNotif.body, {
               id: DUE_PERSISTENT_NOTIF_ID,
@@ -1551,8 +1399,6 @@
             lastDueAlertTimestamp = nowMs;
           }
 
-          // タスク実施するまで通知が途切れないよう、向こう36時間（最大36回）にわたり継続的にリマインドスケジュール
-          // step 1〜6: 30分間隔（〜3時間後）、step 7〜36: 60分間隔（〜33時間後）
           let scheduleIndex = 0;
           for (let step = 1; step <= 36; step++) {
             const offsetMinutes = step <= 6 ? step * 30 : 180 + (step - 6) * 60;
@@ -1574,7 +1420,6 @@
             });
           }
         } else {
-          // 未完了タスクが0件（タスク実施完了時）: 通知バーに残っている常駐通知および配信済み通知を消去
           try {
             if (LN.removeAllDeliveredNotifications) {
               await LN.removeAllDeliveredNotifications();
@@ -1583,7 +1428,6 @@
                 notifications: [{ id: DUE_PERSISTENT_NOTIF_ID }]
               });
             }
-            console.log('[LocalNotifications] タスク完了に伴い配信済み通知を消去しました。');
           } catch (e) {
             console.warn('[LocalNotifications] Delivered notifications clear error:', e);
           }
@@ -1591,72 +1435,320 @@
 
         if (scheduledNotifications.length > 0) {
           await LN.schedule({ notifications: scheduledNotifications });
-          console.log(`[LocalNotifications] ${scheduledNotifications.length} 件の通知を端末にスケジュールしました。（${notificationGroups.length} グループに集約）`);
         }
       } catch (err) {
         console.warn('[LocalNotifications] スケジュール登録失敗:', err);
       }
     }
 
+    // ==========================================
+    // APPLICATION STATE & OFFLINE SYNC ENGINE
+    // ==========================================
     let itemsState = [];
     let dueItemsState = [];
+    let outboxState = [];
+    let lastSyncedAt = null;
     let currentView = 'auth';
     let isRegisterMode = false;
     let userToken = localStorage.getItem('ebbinghaus_token') || null;
     let currentUser = null;
     let nextReviewTimer = null;
+    let syncStatusMode = navigator.onLine === false ? 'offline' : 'online';
+    let isSyncing = false;
+    let syncQueued = false;
 
     document.addEventListener('DOMContentLoaded', () => {
       startClock();
       registerServiceWorker();
+      updateSyncStatusUI();
       checkAuthStatus();
 
-      // バックグラウンドからの復帰時にデータを更新 & スケジュール再同期
-      document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible' && userToken) {
-          fetchItems();
+      window.addEventListener('online', () => {
+        setSyncStatus('online');
+        if (userToken && currentUser) {
+          syncWithServer({ reason: 'online' });
         }
       });
 
-      // Capacitorアプリの状態変化（フォアグラウンド復帰）監視
+      window.addEventListener('offline', () => {
+        setSyncStatus('offline');
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && userToken && currentUser) {
+          recomputeDueItems();
+          renderActiveView();
+          syncLocalNotificationSchedules();
+          syncWithServer({ reason: 'visibility' });
+        }
+      });
+
       if (window.Capacitor?.Plugins?.App) {
         window.Capacitor.Plugins.App.addListener('appStateChange', (state) => {
-          if (state.isActive && userToken) {
-            fetchItems();
+          if (state.isActive && userToken && currentUser) {
+            recomputeDueItems();
+            renderActiveView();
+            syncLocalNotificationSchedules();
+            syncWithServer({ reason: 'appStateChange' });
           }
         });
       }
 
-      // 通知をタップした時に復習画面を開く
       const LN = getLocalNotificationsPlugin();
       if (LN && LN.addListener) {
-        LN.addListener('localNotificationActionPerformed', (action) => {
-          console.log('[LocalNotifications] User tapped notification:', action);
+        LN.addListener('localNotificationActionPerformed', () => {
           switchView('reviews');
         });
       }
     });
 
     function registerServiceWorker() {
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.getRegistrations().then(function (registrations) {
-          let hasUnregistered = false;
-          for (let registration of registrations) {
-            registration.unregister();
-            hasUnregistered = true;
-          }
-          if (hasUnregistered) {
-            console.log('[PWA] Cleared old service workers. Reloading...');
-            window.location.reload(true);
-          } else {
-            navigator.serviceWorker.register('/sw.js')
-              .then((reg) => {
-                console.log('[PWA] ServiceWorker registered');
-              })
-              .catch((err) => console.log('[PWA] ServiceWorker error:', err));
-          }
-        });
+      if (!('serviceWorker' in navigator)) return;
+      const isCapacitorNative = !!(window.Capacitor && (window.Capacitor.isNativePlatform?.() || window.location.protocol === 'file:'));
+      if (isCapacitorNative) return;
+
+      navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
+        .catch((err) => console.log('[PWA] ServiceWorker error:', err));
+    }
+
+    function setSyncStatus(mode) {
+      syncStatusMode = mode;
+      updateSyncStatusUI();
+    }
+
+    function updateSyncStatusUI() {
+      const badge = document.getElementById('sync-status-badge');
+      const dot = document.getElementById('sync-status-dot');
+      const text = document.getElementById('sync-status-text');
+      const pendingBadge = document.getElementById('sync-pending-badge');
+      const syncIcon = document.getElementById('manual-sync-icon');
+      const debugOutbox = document.getElementById('debug-outbox-count');
+      const debugLastSynced = document.getElementById('debug-last-synced');
+      const debugCachedCount = document.getElementById('debug-cached-count');
+
+      const effectiveMode = navigator.onLine === false && syncStatusMode !== 'syncing'
+        ? 'offline'
+        : syncStatusMode;
+
+      if (badge && dot && text) {
+        if (effectiveMode === 'syncing') {
+          badge.className = 'inline-flex items-center gap-1.5 text-lab-cyan border border-lab-cyan/40 px-2 py-0.5 rounded bg-lab-cyan/10 font-bold';
+          dot.className = 'w-1.5 h-1.5 rounded-full bg-lab-cyan animate-ping';
+          text.textContent = 'SYNCING';
+        } else if (effectiveMode === 'offline') {
+          badge.className = 'inline-flex items-center gap-1.5 text-lab-yellow border border-lab-yellow/40 px-2 py-0.5 rounded bg-lab-yellow/10 font-bold';
+          dot.className = 'w-1.5 h-1.5 rounded-full bg-lab-yellow';
+          text.textContent = 'OFFLINE';
+        } else {
+          badge.className = 'inline-flex items-center gap-1.5 text-lab-green border border-lab-green/30 px-2 py-0.5 rounded bg-lab-green/10 font-bold';
+          dot.className = 'w-1.5 h-1.5 rounded-full bg-lab-green';
+          text.textContent = 'ONLINE';
+        }
       }
+
+      if (syncIcon) {
+        if (effectiveMode === 'syncing') {
+          syncIcon.classList.add('animate-spin');
+        } else {
+          syncIcon.classList.remove('animate-spin');
+        }
+      }
+
+      const pendingCount = Array.isArray(outboxState) ? outboxState.length : 0;
+      if (pendingBadge) {
+        if (pendingCount > 0) {
+          pendingBadge.textContent = `未同期 ${pendingCount}件`;
+          pendingBadge.classList.remove('hidden');
+        } else {
+          pendingBadge.classList.add('hidden');
+        }
+      }
+
+      if (debugOutbox) debugOutbox.textContent = `${pendingCount} ops`;
+      if (debugLastSynced) debugLastSynced.textContent = lastSyncedAt ? formatDisplayDateTime(lastSyncedAt) : '未同期';
+      if (debugCachedCount) debugCachedCount.textContent = `${itemsState.length} items`;
+    }
+
+    function recomputeDueItems() {
+      const nowStr = EbbinghausEngine.formatUtcDateTime(new Date());
+      const activeItems = (itemsState || []).filter(item => !item.deleted_at && item.is_completed === 0);
+      dueItemsState = activeItems.filter(item => !item.next_review_due || item.next_review_due <= nowStr);
+    }
+
+    function sortItemsList(list) {
+      return list.slice().sort((a, b) => {
+        const compDiff = (a.is_completed || 0) - (b.is_completed || 0);
+        if (compDiff !== 0) return compDiff;
+        const dueA = a.next_review_due || '9999-99-99 99:99:99';
+        const dueB = b.next_review_due || '9999-99-99 99:99:99';
+        if (dueA !== dueB) return dueA < dueB ? -1 : 1;
+        const crtA = a.created_at || '';
+        const crtB = b.created_at || '';
+        if (crtA !== crtB) return crtA > crtB ? -1 : 1;
+        return 0;
+      });
+    }
+
+    async function persistLocalSnapshot() {
+      if (!currentUser) return;
+      await OfflineStore.saveUserState(currentUser.id, {
+        user: currentUser,
+        items: itemsState,
+        last_synced_at: lastSyncedAt
+      });
+      updateSyncStatusUI();
+    }
+
+    function renderActiveView() {
+      updateDashboardMetrics();
+      if (currentView === 'history') renderManagementTable();
+      if (currentView === 'reviews') renderReviewsView();
+      updateSyncStatusUI();
+    }
+
+    function mergeServerChanges(changes, fullSync, droppedTempIds) {
+      const droppedSet = new Set(droppedTempIds || []);
+      const pendingProtectedIds = new Set(
+        (outboxState || []).map(op => op.item_id).filter(Boolean)
+      );
+
+      const map = new Map();
+      if (!fullSync) {
+        for (const existing of (itemsState || [])) {
+          if (existing && existing.id && !existing.deleted_at && !droppedSet.has(existing.id)) {
+            map.set(existing.id, existing);
+          }
+        }
+      } else {
+        // In full_sync, preserve locally-queued pending items not yet in server changes
+        for (const existing of (itemsState || [])) {
+          if (existing && existing.id && pendingProtectedIds.has(existing.id) && !droppedSet.has(existing.id)) {
+            map.set(existing.id, existing);
+          }
+        }
+      }
+
+      for (const ch of (changes || [])) {
+        if (!ch || !ch.id) continue;
+        if (pendingProtectedIds.has(ch.id)) {
+          // Pending local mutation exists for this item (e.g. queued while sync was in-flight); keep local optimistic copy
+          continue;
+        }
+        if (ch.deleted_at) {
+          map.delete(ch.id);
+        } else {
+          map.set(ch.id, ch);
+        }
+      }
+
+      itemsState = sortItemsList(Array.from(map.values()));
+    }
+
+    async function syncWithServer({ reason = 'auto', manual = false } = {}) {
+      if (!userToken || !currentUser) return false;
+
+      if (navigator.onLine === false) {
+        setSyncStatus('offline');
+        if (manual) {
+          showToast('オフラインのため端末内にデータを保持しています（復帰時に自動同期）');
+        }
+        return false;
+      }
+
+      if (isSyncing) {
+        syncQueued = true;
+        return false;
+      }
+
+      isSyncing = true;
+      setSyncStatus('syncing');
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timeoutId = controller ? setTimeout(() => controller.abort(), 15000) : null;
+
+      try {
+        const opsSnapshot = (await OfflineStore.loadOutbox(currentUser.id)).slice(0, 200);
+        const sentOpCount = opsSnapshot.length;
+
+        const res = await fetch('/api/sync', {
+          method: 'POST',
+          headers: getHeaders(),
+          body: JSON.stringify({
+            since: lastSyncedAt,
+            ops: opsSnapshot
+          }),
+          signal: controller ? controller.signal : undefined
+        });
+
+        if (res.status === 401) {
+          logout(true);
+          return false;
+        }
+        if (!res.ok) {
+          throw new Error(`Sync HTTP ${res.status}`);
+        }
+
+        const data = await safeParseJson(res);
+        const results = Array.isArray(data.results) ? data.results : [];
+        const confirmedOpIds = [];
+        const droppedTempIds = [];
+        let conflictNotice = '';
+
+        for (const r of results) {
+          if (!r || !r.op_id) continue;
+          confirmedOpIds.push(r.op_id);
+          if (r.status === 'conflict_duplicate') {
+            droppedTempIds.push(r.item_id);
+            conflictNotice = r.error || '同名の学習項目がサーバーに存在したため統合しました';
+          }
+        }
+
+        outboxState = await OfflineStore.removeOperationsByIds(currentUser.id, confirmedOpIds);
+        mergeServerChanges(data.changes || [], !!data.full_sync, droppedTempIds);
+        if (data.server_time) {
+          lastSyncedAt = data.server_time;
+        }
+
+        await persistLocalSnapshot();
+        recomputeDueItems();
+        renderActiveView();
+        scheduleNextReviewFetch();
+        syncLocalNotificationSchedules();
+        setSyncStatus('online');
+
+        if (conflictNotice) {
+          showToast(conflictNotice);
+        } else if (sentOpCount > 0 && reason !== 'mutation') {
+          showToast(`未同期の変更 ${sentOpCount}件 をサーバーと同期しました`);
+        } else if (manual) {
+          showToast('サーバーと最新状態に同期しました');
+        }
+        return true;
+      } catch (err) {
+        console.warn('[Sync] Failed, keeping offline state:', err);
+        setSyncStatus('offline');
+        if (manual) {
+          showToast('サーバーに接続できませんでした（変更は端末に保持されています）');
+        }
+        return false;
+      } finally {
+        if (timeoutId) clearTimeout(timeoutId);
+        isSyncing = false;
+        updateSyncStatusUI();
+        if (syncQueued) {
+          syncQueued = false;
+          setTimeout(() => {
+            syncWithServer({ reason: 'queued' });
+          }, 150);
+        }
+      }
+    }
+
+    function handleManualSync() {
+      syncWithServer({ reason: 'manual', manual: true });
+    }
+
+    function fetchItems() {
+      return syncWithServer({ reason: 'auto' });
     }
 
     function toggleAuthMode(register) {
@@ -1692,12 +1784,81 @@
 
     function formatDisplayDate(dateStr) {
       if (!dateStr) return '-';
-      const str = String(dateStr);
-      const dateStrUtc = str.endsWith('Z') ? str : str.replace(' ', 'T') + 'Z';
-      const date = new Date(dateStrUtc);
+      const date = EbbinghausEngine.parseUtcTimestamp(String(dateStr));
+      if (!date) return '-';
       const m = date.getMonth() + 1;
       const d = date.getDate();
       return m + '/' + d;
+    }
+
+    function formatDisplayDateTime(dateStr) {
+      if (!dateStr) return '-';
+      const date = EbbinghausEngine.parseUtcTimestamp(String(dateStr));
+      if (!date) return '-';
+      const m = date.getMonth() + 1;
+      const d = date.getDate();
+      const hh = String(date.getHours()).padStart(2, '0');
+      const mm = String(date.getMinutes()).padStart(2, '0');
+      return `${m}/${d} ${hh}:${mm}`;
+    }
+
+    function initializeUserPreferencesUI(user) {
+      document.getElementById('header-username').innerText = user.username;
+      document.getElementById('account-username').innerText = user.username;
+
+      const toggle = document.getElementById('notification-toggle');
+      const prefKey = 'notifications_enabled_' + user.username;
+      const localPref = localStorage.getItem(prefKey);
+
+      if (localPref === 'false') {
+        if (toggle) toggle.checked = false;
+      } else {
+        if (toggle) toggle.checked = true;
+        localStorage.setItem(prefKey, 'true');
+        ensureNotificationChannel().then(() => {
+          requestAppNotificationPermission().catch(console.warn);
+        });
+      }
+
+      updateQuietHoursUI();
+    }
+
+    async function verifyAuthAndSyncInBackground() {
+      if (!userToken || !currentUser) return;
+      if (navigator.onLine === false) {
+        setSyncStatus('offline');
+        return;
+      }
+
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timeoutId = controller ? setTimeout(() => controller.abort(), 10000) : null;
+      try {
+        const res = await fetch('/api/auth/me', {
+          headers: { 'Authorization': 'Bearer ' + userToken },
+          signal: controller ? controller.signal : undefined
+        });
+        if (res.status === 401) {
+          logout(true);
+          return;
+        }
+        if (!res.ok) {
+          setSyncStatus('offline');
+          return;
+        }
+        const data = await safeParseJson(res);
+        if (data && data.user) {
+          currentUser = data.user;
+          OfflineStore.setCachedUser(data.user);
+          document.getElementById('header-username').innerText = currentUser.username;
+          document.getElementById('account-username').innerText = currentUser.username;
+        }
+        await syncWithServer({ reason: 'startup' });
+      } catch (e) {
+        console.warn('[Auth] Background verify skipped (offline):', e);
+        setSyncStatus('offline');
+      } finally {
+        if (timeoutId) clearTimeout(timeoutId);
+      }
     }
 
     async function checkAuthStatus() {
@@ -1706,6 +1867,33 @@
         hideLoadingScreen();
         return;
       }
+
+      const cachedUser = OfflineStore.getCachedUser();
+      if (cachedUser && cachedUser.id) {
+        try {
+          currentUser = cachedUser;
+          const savedState = await OfflineStore.loadUserState(currentUser.id);
+          outboxState = await OfflineStore.loadOutbox(currentUser.id);
+          itemsState = sortItemsList((savedState.items || []).filter(i => i && !i.deleted_at));
+          lastSyncedAt = savedState.last_synced_at || null;
+
+          recomputeDueItems();
+          initializeUserPreferencesUI(currentUser);
+          setSyncStatus(navigator.onLine === false ? 'offline' : 'online');
+          showAppScreen();
+          hideLoadingScreen();
+          scheduleNextReviewFetch();
+          syncLocalNotificationSchedules();
+
+          // Verify auth & delta sync asynchronously without blocking offline startup
+          verifyAuthAndSyncInBackground();
+          return;
+        } catch (cacheErr) {
+          console.warn('[Startup] Cache load warning:', cacheErr);
+        }
+      }
+
+      // First boot without local user cache
       showLoadingScreen('AUTHENTICATING...');
       try {
         const res = await fetch('/api/auth/me', {
@@ -1717,40 +1905,25 @@
         }
         const data = await safeParseJson(res);
         currentUser = data.user;
+        OfflineStore.setCachedUser(currentUser);
 
-        document.getElementById('header-username').innerText = currentUser.username;
-        document.getElementById('account-username').innerText = currentUser.username;
+        const savedState = await OfflineStore.loadUserState(currentUser.id);
+        outboxState = await OfflineStore.loadOutbox(currentUser.id);
+        itemsState = sortItemsList((savedState.items || []).filter(i => i && !i.deleted_at));
+        lastSyncedAt = savedState.last_synced_at || null;
+        recomputeDueItems();
 
-        // 端末ローカルの通知設定を反映（サーバーへの不要な通知ステータス通信を廃止）
-        const toggle = document.getElementById('notification-toggle');
-        const prefKey = 'notifications_enabled_' + currentUser.username;
-        const localPref = localStorage.getItem(prefKey);
-
-        if (localPref === 'false') {
-          if (toggle) toggle.checked = false;
-        } else {
-          // 未設定またはtrueの場合はデフォルトでON
-          if (toggle) toggle.checked = true;
-          localStorage.setItem(prefKey, 'true');
-          // ネイティブアプリの場合はパーミッション要求とチャンネル作成を即座に試行
-          ensureNotificationChannel().then(() => {
-            requestAppNotificationPermission().catch(console.warn);
-          });
-        }
-
-        // クワイエットアワー（夜間停止）設定のUI反映
-        updateQuietHoursUI();
-
+        initializeUserPreferencesUI(currentUser);
         showAppScreen();
-        await fetchItems();
-        await syncLocalNotificationSchedules();
+        await syncWithServer({ reason: 'initial' });
         hideLoadingScreen();
       } catch (e) {
         if (e.message === 'Unauthorized') {
-          logout();
+          logout(true);
         } else {
           console.error('Init Error:', e);
-          showToast('通信エラーが発生しました。リロードしてください。');
+          showToast('初回認証の通信に失敗しました。接続を確認して再試行してください。');
+          showAuthScreen();
         }
       } finally {
         hideLoadingScreen();
@@ -1787,7 +1960,7 @@
       document.getElementById('mobile-nav').classList.remove('hidden');
       document.getElementById('mobile-nav').classList.add('flex');
       document.getElementById('view-auth').classList.add('hidden');
-      currentView = ''; // Reset so switchView doesn't return early
+      currentView = '';
       switchView('dashboard');
     }
 
@@ -1818,6 +1991,9 @@
 
         localStorage.setItem('ebbinghaus_token', data.token);
         userToken = data.token;
+        if (data.user && data.user.id) {
+          OfflineStore.setCachedUser(data.user);
+        }
         document.getElementById('auth-password').value = '';
         showToast(isRegisterMode ? 'アカウント作成完了！' : 'ログインしました');
         await checkAuthStatus();
@@ -1828,10 +2004,21 @@
       }
     }
 
-    function logout() {
+    function performLogoutCleanup() {
+      const uid = currentUser ? currentUser.id : OfflineStore.getCachedUser()?.id;
       localStorage.removeItem('ebbinghaus_token');
       userToken = null;
       currentUser = null;
+      itemsState = [];
+      dueItemsState = [];
+      outboxState = [];
+      lastSyncedAt = null;
+      if (nextReviewTimer) {
+        clearTimeout(nextReviewTimer);
+        nextReviewTimer = null;
+      }
+
+      OfflineStore.clearUserData(uid).catch(() => {});
 
       const LN = getLocalNotificationsPlugin();
       if (LN) {
@@ -1843,13 +2030,38 @@
         }
       }
 
+      updateSyncStatusUI();
       showAuthScreen();
     }
 
+    function logout(force = false) {
+      const pendingCount = Array.isArray(outboxState) ? outboxState.length : 0;
+      if (!force && pendingCount > 0) {
+        showCustomModal({
+          title: '未同期データの確認',
+          message: `サーバーに未送信のデータが ${pendingCount} 件あります。\nログアウトすると端末の未同期データは削除されます。本当にログアウトしますか？`,
+          confirmText: '削除',
+          cancelText: 'キャンセル',
+          onConfirm: () => performLogoutCleanup()
+        });
+        return;
+      }
+      performLogoutCleanup();
+    }
+
     function startClock() {
+      let lastMinute = -1;
       setInterval(() => {
         const now = new Date();
-        document.getElementById('clock').innerText = now.toTimeString().split(' ')[0];
+        const clockEl = document.getElementById('clock');
+        if (clockEl) clockEl.innerText = now.toTimeString().split(' ')[0];
+
+        const m = now.getMinutes();
+        if (lastMinute !== -1 && m !== lastMinute && userToken && currentUser && currentView !== 'auth') {
+          recomputeDueItems();
+          renderActiveView();
+        }
+        lastMinute = m;
       }, 1000);
     }
 
@@ -1888,7 +2100,6 @@
 
       if (viewName === 'dashboard') {
         updateDashboardMetrics();
-        // Trigger SVG animation replay
         const svg = document.getElementById('ebbinghaus-svg');
         if (svg) {
           const newSvg = svg.cloneNode(true);
@@ -1905,7 +2116,9 @@
         }
         updateQuietHoursUI();
       }
+      updateSyncStatusUI();
     }
+
     function showLoadingScreen(msg = 'LOADING SYSTEM...') {
       const loader = document.getElementById('initial-loading-screen');
       if (loader) {
@@ -2028,14 +2241,11 @@
             extra: { type: 'review_notification' }
           };
 
-          // delaySeconds がある場合のみ schedule（AlarmManager）を使用し、即時はscheduleを省略して即時発火
           if (delaySeconds > 0) {
             notif.schedule = { at: new Date(Date.now() + delaySeconds * 1000), allowWhileIdle: true };
           }
 
-          await LN.schedule({
-            notifications: [notif]
-          });
+          await LN.schedule({ notifications: [notif] });
 
           if (delaySeconds > 0) {
             showToast(`⏱️ ${delaySeconds}秒後に復習通知をスケジュールしました！アプリを最小化または画面をオフにしてお待ちください。`);
@@ -2045,14 +2255,13 @@
           return;
         }
 
-        // Webブラウザ・PWA環境での動作
         showToast('通知権限を確認中...');
-        if ("Notification" in window) {
+        if ('Notification' in window) {
           let perm = Notification.permission;
-          if (perm !== "granted") {
+          if (perm !== 'granted') {
             perm = await Notification.requestPermission();
           }
-          if (perm !== "granted") {
+          if (perm !== 'granted') {
             showCustomModal({
               title: '通知が許可されていません',
               message: 'ブラウザのサイト設定から通知を許可してください。',
@@ -2084,7 +2293,6 @@
       }
     }
 
-    // 後方互換用エイリアス
     const testPushNotification = () => testReviewNotification(0);
 
     function createEl(tag, opts = {}, children = []) {
@@ -2190,7 +2398,6 @@
         toastTimeoutId = null;
       }
 
-      // 表示アニメーション（スライドアップ＆フェードイン）
       toast.classList.remove('pointer-events-none', 'opacity-0', 'translate-y-3');
       toast.classList.add('pointer-events-auto', 'opacity-100', 'translate-y-0');
 
@@ -2217,32 +2424,47 @@
       };
     }
 
-    async function fetchItems() {
-      if (!userToken) return;
-      try {
-        const res = await fetch('/api/items', { headers: getHeaders() });
-        if (!res.ok) {
-          if (res.status === 401) throw new Error('Unauthorized');
-          throw new Error('API Error');
-        }
-        const data = await safeParseJson(res);
-        itemsState = data.items || [];
-
-        const todayStr = data.today || new Date().toISOString().replace('T', ' ').substring(0, 19);
-        const activeItems = itemsState.filter(item => item.is_completed === 0);
-        dueItemsState = activeItems.filter(item => !item.next_review_due || item.next_review_due <= todayStr);
-
-        updateDashboardMetrics();
-        if (currentView === 'history') renderManagementTable();
-        if (currentView === 'reviews') renderReviewsView();
-        
-        scheduleNextReviewFetch();
-        syncLocalNotificationSchedules();
-      } catch (err) {
-        console.error(err);
-        if (err.message === 'Unauthorized') logout();
-        else showToast('データの取得に失敗しました');
+    function getRetentionVisualMeta(retention, currentStep) {
+      const pct = Math.round(retention * 100);
+      const outcome = EbbinghausEngine.predictReviewOutcome(retention, currentStep);
+      if (retention >= 0.50) {
+        return {
+          pct,
+          outcome,
+          textClass: 'text-lab-green',
+          barClass: 'bg-lab-green',
+          badgeClass: 'text-lab-green border-lab-green/40 bg-lab-green/10',
+          hint: outcome === 'completed' ? '最終達成圏 → 100%' : '定着良好 → STEP UP'
+        };
       }
+      if (retention >= 0.25) {
+        return {
+          pct,
+          outcome,
+          textClass: 'text-lab-cyan',
+          barClass: 'bg-lab-cyan',
+          badgeClass: 'text-lab-cyan border-lab-cyan/40 bg-lab-cyan/10',
+          hint: outcome === 'completed' ? '最終達成圏 → 100%' : '定着可能 → STEP UP'
+        };
+      }
+      if (retention >= 0.10) {
+        return {
+          pct,
+          outcome,
+          textClass: 'text-lab-yellow',
+          barClass: 'bg-lab-yellow',
+          badgeClass: 'text-lab-yellow border-lab-yellow/40 bg-lab-yellow/10',
+          hint: '軽度遅延 → 定着維持'
+        };
+      }
+      return {
+        pct,
+        outcome,
+        textClass: 'text-lab-red',
+        barClass: 'bg-lab-red',
+        badgeClass: 'text-lab-red border-lab-red/40 bg-lab-red/10',
+        hint: '大幅遅延 → 再学習'
+      };
     }
 
     function scheduleNextReviewFetch() {
@@ -2250,25 +2472,23 @@
         clearTimeout(nextReviewTimer);
         nextReviewTimer = null;
       }
-      
+
       const now = new Date();
       const nowMs = now.getTime();
-      const activeItems = (itemsState || []).filter(item => item.is_completed === 0 && item.next_review_due);
-      const dueItems = (dueItemsState || []).filter(item => item.is_completed === 0);
+      const activeItems = (itemsState || []).filter(item => !item.deleted_at && item.is_completed === 0 && item.next_review_due);
+      const dueItems = (dueItemsState || []).filter(item => !item.deleted_at && item.is_completed === 0);
 
       let targetTimeMs = null;
 
-      // 1. すでにDUEタスクがある場合は30分後のスヌーズ同期
       if (dueItems.length > 0) {
         targetTimeMs = nowMs + 30 * 60 * 1000;
       }
 
-      // 2. 直近の未来タスクグループの予定時刻を探索（近接するものは1回にまとめる）
       const notificationGroups = groupNotificationTasks(activeItems, nowMs);
       if (notificationGroups.length > 0) {
         const nextGroupScheduleMs = notificationGroups[0].scheduleMs;
         if (!targetTimeMs || nextGroupScheduleMs < targetTimeMs) {
-          targetTimeMs = nextGroupScheduleMs + 2000; // 2秒遅延させて確実に期日経過後の判定に入る
+          targetTimeMs = nextGroupScheduleMs + 2000;
         }
       }
 
@@ -2276,8 +2496,15 @@
         const delay = Math.max(targetTimeMs - nowMs, 1000);
         const safeDelay = Math.min(delay, 2147483647);
         nextReviewTimer = setTimeout(async () => {
-          if (userToken) {
-            await fetchItems();
+          if (userToken && currentUser) {
+            recomputeDueItems();
+            renderActiveView();
+            syncLocalNotificationSchedules();
+            if (navigator.onLine !== false) {
+              await syncWithServer({ reason: 'timer' });
+            } else {
+              scheduleNextReviewFetch();
+            }
           }
         }, safeDelay);
       }
@@ -2285,8 +2512,10 @@
 
     function updateDashboardMetrics() {
       const dueCount = dueItemsState.length;
-      const activeCount = itemsState.filter(i => i.is_completed === 0).length;
-      const completedCount = itemsState.filter(i => i.is_completed === 1).length;
+      const activeItems = (itemsState || []).filter(i => !i.deleted_at && i.is_completed === 0);
+      const completedItems = (itemsState || []).filter(i => !i.deleted_at && i.is_completed === 1);
+      const activeCount = activeItems.length;
+      const completedCount = completedItems.length;
 
       document.getElementById('metric-due-count').innerText = dueCount;
       document.getElementById('metric-active-count').innerText = activeCount;
@@ -2313,7 +2542,7 @@
 
       let avgStrength = 0;
       if (activeCount > 0) {
-        const sum = itemsState.filter(i => i.is_completed === 0).reduce((acc, i) => acc + (i.memory_strength || 0), 0);
+        const sum = activeItems.reduce((acc, i) => acc + (i.memory_strength || 0), 0);
         avgStrength = Math.round((sum / activeCount) * 100);
       }
 
@@ -2327,7 +2556,7 @@
 
       if (progressEl) progressEl.innerText = 'DUE: ' + dueItemsState.length;
 
-      const activeItems = itemsState.filter(item => item.is_completed === 0);
+      const activeItems = (itemsState || []).filter(item => !item.deleted_at && item.is_completed === 0);
 
       if (activeItems.length === 0) {
         const panel = createEl('div', { className: 'col-span-full lab-panel p-8 text-center rounded space-y-4' }, [
@@ -2368,30 +2597,62 @@
         return;
       }
 
-      const todayStr = new Date().toISOString().replace('T', ' ').substring(0, 19);
+      const now = new Date();
+      const nowStr = EbbinghausEngine.formatUtcDateTime(now);
       const frag = document.createDocumentFragment();
 
       dueItemsState.forEach((item) => {
-        const currentPct = Math.round((item.memory_strength || 0) * 100);
-        const targetPct = 100;
-        const glowClass = (item.next_review_due && item.next_review_due < todayStr)
+        const currentStep = Math.max(0, Math.floor(Number(item.review_step || 0)));
+        const masteryPct = Math.round((item.memory_strength || 0) * 100);
+        const retention = EbbinghausEngine.calculateItemRetention(item, now);
+        const retMeta = getRetentionVisualMeta(retention, currentStep);
+        const intervalHours = item.interval_days || EbbinghausEngine.EBBINGHAUS_INTERVALS_HOURS[Math.min(currentStep, 5)];
+        const intervalLabel = EbbinghausEngine.formatIntervalLabel(intervalHours);
+
+        const glowClass = (item.next_review_due && item.next_review_due < nowStr)
           ? 'bg-critical-glow'
           : 'bg-warning-glow';
 
-        const memSpan = createEl('span', {}, [
-          document.createTextNode('MEM: '),
-          createEl('span', { className: 'text-white', text: `${currentPct}%` }),
-          document.createTextNode(' / TGT: '),
-          createEl('span', { className: 'text-lab-cyan', text: `${targetPct}%` })
+        const headerMeta = createEl('div', {
+          className: 'flex flex-wrap justify-between items-center gap-2 text-xs text-lab-muted border-b border-lab-border pb-3 font-mono-lab font-bold'
+        }, [
+          createEl('div', { className: 'flex items-center gap-2' }, [
+            createEl('span', {
+              className: 'bg-lab-cyan/15 text-lab-cyan border border-lab-cyan/40 px-2 py-0.5 rounded text-[11px]',
+              text: `STEP ${currentStep}/${EbbinghausEngine.TOTAL_REVIEW_STEPS}`
+            }),
+            createEl('span', { text: `INT: ${intervalLabel}` })
+          ]),
+          createEl('span', {
+            className: `px-2 py-0.5 rounded border text-[10px] ${retMeta.badgeClass}`,
+            text: retMeta.hint
+          })
+        ]);
+
+        const metersGrid = createEl('div', { className: 'grid grid-cols-2 gap-3 pt-3' }, [
+          createEl('div', { className: 'bg-lab-bg/60 border border-lab-border/60 rounded p-2.5 space-y-1.5 font-mono-lab' }, [
+            createEl('div', { className: 'flex justify-between items-center text-[10px]' }, [
+              createEl('span', { className: 'text-lab-muted font-bold', text: 'MASTERY' }),
+              createEl('span', { className: 'text-white font-bold', text: `${masteryPct}% / 100%` })
+            ]),
+            createEl('div', { className: 'w-full h-1.5 bg-lab-border rounded-full overflow-hidden' }, [
+              createEl('div', { className: 'h-full bg-lab-cyan rounded-full', style: { width: `${Math.min(100, masteryPct)}%` } })
+            ])
+          ]),
+          createEl('div', { className: 'bg-lab-bg/60 border border-lab-border/60 rounded p-2.5 space-y-1.5 font-mono-lab' }, [
+            createEl('div', { className: 'flex justify-between items-center text-[10px]' }, [
+              createEl('span', { className: 'text-lab-muted font-bold', text: 'RETENTION R(t)' }),
+              createEl('span', { className: `${retMeta.textClass} font-bold`, text: `${retMeta.pct}%` })
+            ]),
+            createEl('div', { className: 'w-full h-1.5 bg-lab-border rounded-full overflow-hidden' }, [
+              createEl('div', { className: `h-full ${retMeta.barClass} rounded-full`, style: { width: `${Math.min(100, retMeta.pct)}%` } })
+            ])
+          ])
         ]);
 
         const topBody = createEl('div', {}, [
-          createEl('div', {
-            className: 'flex justify-between items-center text-xs text-lab-muted border-b border-lab-border pb-3 font-mono-lab font-bold'
-          }, [
-            createEl('span', { text: `INTERVAL: ${item.interval_days}h` }),
-            memSpan
-          ]),
+          headerMeta,
+          metersGrid,
           createEl('div', { className: 'mt-4' }, [
             createEl('span', { className: 'text-[10px] text-lab-yellow uppercase font-bold tracking-wider font-mono-lab', text: '[TOPIC]' }),
             createEl('div', { className: 'text-lg font-bold text-white mt-1', text: item.topic || '' })
@@ -2405,11 +2666,23 @@
           ]) : null
         ]);
 
+        let buttonLabel = '復習完了としてマーク (STEP UP)';
+        let buttonClass = 'bg-lab-yellow text-black hover:bg-yellow-400 font-bold text-sm px-6 py-4 rounded transition w-full shadow-[0_0_10px_rgba(245,158,11,0.2)]';
+        if (retMeta.outcome === 'completed') {
+          buttonLabel = '最終復習を完了 (100% 達成！)';
+          buttonClass = 'bg-lab-green text-black hover:bg-emerald-400 font-bold text-sm px-6 py-4 rounded transition w-full shadow-[0_0_12px_rgba(16,185,129,0.3)]';
+        } else if (retMeta.outcome === 'maintained') {
+          buttonLabel = '復習完了としてマーク (定着維持)';
+        } else if (retMeta.outcome === 'regressed') {
+          buttonLabel = '復習完了としてマーク (再学習)';
+          buttonClass = 'bg-lab-red text-white hover:bg-red-500 font-bold text-sm px-6 py-4 rounded transition w-full shadow-[0_0_10px_rgba(239,68,68,0.25)]';
+        }
+
         const footer = createEl('div', { className: 'pt-5 border-t border-lab-border mt-auto' }, [
           createEl('button', {
             type: 'button',
-            className: 'bg-lab-yellow text-black hover:bg-yellow-400 font-bold text-sm px-6 py-4 rounded transition w-full shadow-[0_0_10px_rgba(245,158,11,0.2)]',
-            text: '復習完了としてマーク (次回間隔UP)',
+            className: buttonClass,
+            text: buttonLabel,
             onClick: () => executeReview(item.id)
           })
         ]);
@@ -2423,40 +2696,80 @@
     }
 
     async function executeReview(id) {
-      try {
-        const res = await fetch('/api/items/' + encodeURIComponent(id) + '/review', {
-          method: 'PUT',
-          headers: getHeaders(),
-          body: JSON.stringify({})
-        });
-
-        if (!res.ok) {
-          if (res.status === 401) throw new Error('Unauthorized');
-          throw new Error('Update failed');
-        }
-        const data = await safeParseJson(res);
-
-        if (data.item.is_completed === 1) showToast('達成完了: 目標習得率をクリアしました！');
-        else showToast('復習完了: 次回の復習は ' + formatDisplayDate(data.item.next_review_due) + ' です');
-
-        fetchItems();
-      } catch (err) {
-        if (err.message === 'Unauthorized') logout();
-        else showToast('FAILED TO UPDATE REVIEW STATUS');
+      if (!currentUser) return;
+      const idx = itemsState.findIndex(i => i.id === id && !i.deleted_at);
+      if (idx === -1) {
+        showToast('対象のタスクが見つかりません');
+        return;
       }
+
+      const targetItem = itemsState[idx];
+      const now = new Date();
+      const nowStr = EbbinghausEngine.formatUtcDateTime(now);
+      const transition = EbbinghausEngine.computeReviewTransition(targetItem, now);
+
+      if (transition.outcome === 'already_completed') {
+        showToast('このタスクはすでに完了済みです');
+        return;
+      }
+
+      const updatedItem = Object.assign({}, targetItem, {
+        memory_strength: transition.memoryStrength,
+        interval_days: transition.intervalHours,
+        review_step: transition.nextStep,
+        is_completed: transition.isCompleted,
+        last_reviewed_at: transition.lastReviewedAt,
+        next_review_due: transition.nextReviewDue,
+        updated_at: nowStr
+      });
+
+      itemsState[idx] = updatedItem;
+      itemsState = sortItemsList(itemsState);
+      recomputeDueItems();
+
+      outboxState = await OfflineStore.enqueueOperation(currentUser.id, {
+        op_id: OfflineStore.generateUuid(),
+        type: 'review',
+        item_id: id,
+        payload: {},
+        client_timestamp: nowStr
+      });
+      await persistLocalSnapshot();
+
+      const intervalLabel = EbbinghausEngine.formatIntervalLabel(transition.intervalHours);
+      const nextDueDisplay = formatDisplayDateTime(transition.nextReviewDue);
+      if (transition.outcome === 'completed') {
+        showToast('全6回達成完了: 目標習得率 100% をクリアしました！');
+      } else if (transition.outcome === 'advanced') {
+        showToast(`定着成功 (STEP ${transition.nextStep}/${EbbinghausEngine.TOTAL_REVIEW_STEPS}): 次回は ${intervalLabel}後 (${nextDueDisplay})`);
+      } else if (transition.outcome === 'maintained') {
+        showToast(`定着維持 (STEP ${transition.nextStep}/${EbbinghausEngine.TOTAL_REVIEW_STEPS}): 同じ間隔 ${intervalLabel} で再定着 (${nextDueDisplay})`);
+      } else {
+        showToast(`再学習 (STEP ${transition.nextStep}/${EbbinghausEngine.TOTAL_REVIEW_STEPS}): 間隔を ${intervalLabel} に戻して再学習 (${nextDueDisplay})`);
+      }
+
+      renderActiveView();
+      scheduleNextReviewFetch();
+      syncLocalNotificationSchedules();
+      syncWithServer({ reason: 'mutation' });
     }
 
-    function createStatusBadgeEl(isCompleted) {
-      return isCompleted
-        ? createEl('span', { className: 'bg-lab-green/20 text-lab-green border border-lab-green px-2 py-0.5 rounded text-[10px] font-bold font-mono-lab', text: 'ACHIEVED' })
-        : createEl('span', { className: 'bg-lab-cyan/20 text-lab-cyan border border-lab-cyan px-2 py-0.5 rounded text-[10px] font-bold font-mono-lab', text: 'ACTIVE' });
+    function createStatusBadgeEl(isCompleted, step) {
+      if (isCompleted) {
+        return createEl('span', { className: 'bg-lab-green/20 text-lab-green border border-lab-green px-2 py-0.5 rounded text-[10px] font-bold font-mono-lab', text: 'ACHIEVED' });
+      }
+      const s = Math.max(0, Math.floor(Number(step || 0)));
+      return createEl('span', {
+        className: 'bg-lab-cyan/20 text-lab-cyan border border-lab-cyan px-2 py-0.5 rounded text-[10px] font-bold font-mono-lab',
+        text: `STEP ${s}/${EbbinghausEngine.TOTAL_REVIEW_STEPS}`
+      });
     }
 
     function renderManagementTable() {
       const tbody = document.getElementById('items-table-body');
       const mobileList = document.getElementById('items-mobile-list');
-      
-      const activeItemsForTable = itemsState.filter(item => item.is_completed === 0);
+
+      const activeItemsForTable = (itemsState || []).filter(item => !item.deleted_at && item.is_completed === 0);
       document.getElementById('table-count-label').innerText = 'TOTAL: ' + activeItemsForTable.length;
 
       if (activeItemsForTable.length === 0) {
@@ -2464,18 +2777,25 @@
         const tr = createEl('tr', {}, [
           Object.assign(createEl('td', {}, [
             createEl('div', { className: 'p-8 text-center text-sm font-semibold text-lab-muted', text: emptyText })
-          ]), { colSpan: 6 })
+          ]), { colSpan: 7 })
         ]);
         tbody.replaceChildren(tr);
         mobileList.replaceChildren(createEl('div', { className: 'p-8 text-center text-sm font-semibold text-lab-muted', text: emptyText }));
         return;
       }
 
+      const now = new Date();
+      const nowStr = EbbinghausEngine.formatUtcDateTime(now);
       const desktopFrag = document.createDocumentFragment();
+
       activeItemsForTable.forEach((item) => {
+        const currentStep = Math.max(0, Math.floor(Number(item.review_step || 0)));
         const currentPct = Math.round((item.memory_strength || 0) * 100);
         const targetPct = Math.round((item.target_mastery || 1) * 100);
         const isCompleted = item.is_completed === 1;
+        const retention = EbbinghausEngine.calculateItemRetention(item, now);
+        const retMeta = getRetentionVisualMeta(retention, currentStep);
+        const isDue = !isCompleted && (!item.next_review_due || item.next_review_due <= nowStr);
 
         const masteryText = createEl('span', { className: 'font-mono-lab text-xs font-bold text-white' }, [
           document.createTextNode(`${currentPct}% `),
@@ -2486,6 +2806,16 @@
             className: `${isCompleted ? 'bg-lab-green' : 'bg-lab-cyan'} h-full`,
             style: { width: `${Math.min(100, currentPct)}%` }
           })
+        ]);
+
+        const retentionCell = createEl('div', { className: 'flex flex-col gap-1 font-mono-lab' }, [
+          createEl('span', { className: `text-xs font-bold ${retMeta.textClass}`, text: `${retMeta.pct}%` }),
+          createEl('div', { className: 'w-14 bg-lab-border rounded-full h-1 overflow-hidden' }, [
+            createEl('div', {
+              className: `${retMeta.barClass} h-full`,
+              style: { width: `${Math.min(100, retMeta.pct)}%` }
+            })
+          ])
         ]);
 
         const editBtn = createEl('button', {
@@ -2503,13 +2833,14 @@
         });
 
         const tr = createEl('tr', { className: `hover:bg-lab-panel/50 transition ${isCompleted ? 'opacity-60' : ''}` }, [
-          createEl('td', { className: 'p-3' }, [createStatusBadgeEl(isCompleted)]),
+          createEl('td', { className: 'p-3' }, [createStatusBadgeEl(isCompleted, currentStep)]),
           createEl('td', { className: 'p-3 font-bold text-white max-w-xs truncate', text: item.topic || '' }),
           createEl('td', { className: 'p-3 text-lab-muted max-w-xs truncate', text: item.memo || '-' }),
           createEl('td', { className: 'p-3' }, [createEl('div', { className: 'flex flex-col gap-1' }, [masteryText, progressBar])]),
+          createEl('td', { className: 'p-3' }, [retentionCell]),
           createEl('td', {
-            className: `p-3 font-mono-lab text-xs font-bold ${isCompleted ? 'text-lab-muted' : 'text-lab-yellow'}`,
-            text: formatDisplayDate(item.next_review_due)
+            className: `p-3 font-mono-lab text-xs font-bold ${isDue ? 'text-lab-red' : 'text-lab-yellow'}`,
+            text: formatDisplayDateTime(item.next_review_due)
           }),
           createEl('td', { className: 'p-3 text-right flex justify-end items-center gap-2' }, [editBtn, delBtn])
         ]);
@@ -2517,26 +2848,18 @@
       });
       tbody.replaceChildren(desktopFrag);
 
-      const localToday = new Date();
-      localToday.setHours(0, 0, 0, 0);
       const mobileFrag = document.createDocumentFragment();
-
       activeItemsForTable.forEach((item) => {
+        const currentStep = Math.max(0, Math.floor(Number(item.review_step || 0)));
         const currentPct = Math.round((item.memory_strength || 0) * 100);
-        const targetPct = Math.round((item.target_mastery || 1) * 100);
         const isCompleted = item.is_completed === 1;
-        let isOverdue = false;
-        if (item.next_review_due) {
-          const d = new Date(item.next_review_due.replace(' ', 'T') + 'Z');
-          d.setHours(0, 0, 0, 0);
-          if (d < localToday) isOverdue = true;
-        }
+        const retention = EbbinghausEngine.calculateItemRetention(item, now);
+        const retMeta = getRetentionVisualMeta(retention, currentStep);
+        const isOverdue = !isCompleted && (!item.next_review_due || item.next_review_due <= nowStr);
 
         const statusTextEl = isOverdue
-          ? createEl('span', { className: 'text-lab-red text-xs font-bold font-mono-lab', text: 'OVERDUE' })
-          : isCompleted
-            ? createEl('span', { className: 'text-lab-muted text-xs font-bold font-mono-lab', text: 'DONE' })
-            : createEl('span', { className: 'text-lab-yellow text-xs font-bold font-mono-lab', text: `DUE: ${formatDisplayDate(item.next_review_due)}` });
+          ? createEl('span', { className: 'text-lab-red text-xs font-bold font-mono-lab', text: `DUE (${formatDisplayDateTime(item.next_review_due)})` })
+          : createEl('span', { className: 'text-lab-yellow text-xs font-bold font-mono-lab', text: formatDisplayDateTime(item.next_review_due) });
 
         const editBtn = createEl('button', {
           type: 'button',
@@ -2551,27 +2874,28 @@
           onClick: () => deleteItem(item.id)
         });
 
-        const card = createEl('div', { className: `p-4 flex flex-col gap-3 hover:bg-lab-panel/50 transition ${isCompleted ? 'opacity-70' : ''}` }, [
+        const card = createEl('div', { className: 'p-4 flex flex-col gap-3 hover:bg-lab-panel/50 transition' }, [
           createEl('div', { className: 'flex justify-between items-start gap-2' }, [
-            createEl('div', {}, [
-              createEl('div', { className: 'font-bold text-white text-base mb-1', text: item.topic || '' }),
-              item.memo ? createEl('div', { className: 'text-sm font-medium text-lab-muted line-clamp-2', text: item.memo }) : null
+            createEl('div', { className: 'min-w-0 flex-1' }, [
+              createEl('div', { className: 'font-bold text-white text-base mb-1 break-words', text: item.topic || '' }),
+              item.memo ? createEl('div', { className: 'text-sm font-medium text-lab-muted line-clamp-2 break-words', text: item.memo }) : null
             ]),
-            createEl('div', { className: 'mt-1' }, [createStatusBadgeEl(isCompleted)])
+            createEl('div', { className: 'mt-1 shrink-0' }, [createStatusBadgeEl(isCompleted, currentStep)])
           ]),
-          createEl('div', { className: 'flex items-center mt-2 pt-3 border-t border-lab-border/50 gap-6' }, [
-            createEl('div', { className: 'flex flex-col gap-1' }, [
+          createEl('div', { className: 'flex items-center mt-1 pt-3 border-t border-lab-border/50 gap-4' }, [
+            createEl('div', { className: 'flex flex-col gap-0.5' }, [
               createEl('span', { className: 'text-[10px] text-lab-muted font-bold font-mono-lab', text: 'MASTERY' }),
-              createEl('span', { className: 'text-sm font-bold font-mono-lab text-white' }, [
-                document.createTextNode(`${currentPct}% `),
-                createEl('span', { className: 'text-xs text-lab-muted', text: `/ ${targetPct}%` })
-              ])
+              createEl('span', { className: 'text-xs font-bold font-mono-lab text-white', text: `${currentPct}%` })
             ]),
-            createEl('div', { className: 'flex flex-col gap-1 text-left' }, [
-              createEl('span', { className: 'text-[10px] text-lab-muted font-bold font-mono-lab', text: 'STATUS' }),
+            createEl('div', { className: 'flex flex-col gap-0.5' }, [
+              createEl('span', { className: 'text-[10px] text-lab-muted font-bold font-mono-lab', text: 'RETENTION' }),
+              createEl('span', { className: `text-xs font-bold font-mono-lab ${retMeta.textClass}`, text: `${retMeta.pct}%` })
+            ]),
+            createEl('div', { className: 'flex flex-col gap-0.5 text-left min-w-0' }, [
+              createEl('span', { className: 'text-[10px] text-lab-muted font-bold font-mono-lab', text: 'NEXT DUE' }),
               statusTextEl
             ]),
-            createEl('div', { className: 'ml-auto flex items-center gap-2' }, [editBtn, delBtn])
+            createEl('div', { className: 'ml-auto flex items-center gap-2 shrink-0' }, [editBtn, delBtn])
           ])
         ]);
         mobileFrag.appendChild(card);
@@ -2583,10 +2907,10 @@
       const modal = document.getElementById('completed-tasks-modal');
       const listContainer = document.getElementById('completed-tasks-list');
       const badge = document.getElementById('completed-tasks-badge');
-      
-      const completedItems = itemsState.filter(item => item.is_completed === 1);
+
+      const completedItems = (itemsState || []).filter(item => !item.deleted_at && item.is_completed === 1);
       if (badge) badge.textContent = `${completedItems.length} ITEMS`;
-      
+
       if (completedItems.length === 0) {
         listContainer.replaceChildren(
           createEl('div', { className: 'p-8 text-center rounded border border-dashed border-lab-border/60 bg-lab-bg/40 space-y-3' }, [
@@ -2594,7 +2918,7 @@
             createEl('div', { className: 'text-sm font-bold text-white', text: '完了したタスクはまだありません' }),
             createEl('p', {
               className: 'text-xs text-lab-muted leading-relaxed whitespace-pre-line',
-              text: '学習を進めて復習を完了し、目標習得率（100%）を達成するとここに記録されます。'
+              text: '学習を進めて全6回の復習サイクル（100%）を達成するとここに記録されます。'
             })
           ])
         );
@@ -2602,11 +2926,11 @@
         const frag = document.createDocumentFragment();
         completedItems.forEach((item) => {
           const doneDate = item.last_reviewed_at ? formatDisplayDate(item.last_reviewed_at) : '-';
-          
+          const stepsDone = item.review_step || EbbinghausEngine.TOTAL_REVIEW_STEPS;
+
           const card = createEl('div', {
             className: 'p-3.5 bg-lab-bg/60 border border-lab-border/70 hover:border-lab-green/60 rounded-lg space-y-2.5 transition shadow-sm'
           }, [
-            // Top row: Topic + Status Badge + Done Date
             createEl('div', { className: 'flex justify-between items-start gap-2.5' }, [
               createEl('div', { className: 'min-w-0 flex-1' }, [
                 createEl('div', { className: 'font-bold text-white text-sm sm:text-base leading-snug break-words', text: item.topic || '' }),
@@ -2627,7 +2951,6 @@
               ])
             ]),
 
-            // Bottom row: Mastery bar + Steps info
             createEl('div', { className: 'pt-2 border-t border-lab-border/40 flex items-center justify-between gap-4 text-xs font-mono-lab' }, [
               createEl('div', { className: 'flex items-center gap-2 flex-1 max-w-xs' }, [
                 createEl('span', { className: 'text-[10px] font-bold text-lab-green', text: '100%' }),
@@ -2635,7 +2958,7 @@
                   createEl('div', { className: 'h-full bg-lab-green rounded-full', style: { width: '100%' } })
                 ])
               ]),
-              createEl('div', { className: 'text-[10px] text-lab-muted shrink-0', text: `REVIEWS: ${item.review_step || 0}回` })
+              createEl('div', { className: 'text-[10px] text-lab-muted shrink-0', text: `REVIEWS: ${stepsDone}/${EbbinghausEngine.TOTAL_REVIEW_STEPS}回` })
             ])
           ]);
 
@@ -2643,7 +2966,7 @@
         });
         listContainer.replaceChildren(frag);
       }
-      
+
       modal.classList.remove('hidden');
       modal.classList.add('flex');
     }
@@ -2689,7 +3012,7 @@
         if (!modal.classList.contains('hidden')) document.getElementById('cp-current').focus();
       }
     }
-    
+
     function toggleEditItemForm(show = true) {
       const panel = document.getElementById('edit-item-form-panel');
       if (show) {
@@ -2710,90 +3033,137 @@
 
     async function handleEditItem(e) {
       e.preventDefault();
+      if (!currentUser) return;
       const id = document.getElementById('edit-input-id').value;
       const topic = document.getElementById('edit-input-topic').value.trim();
-      const memo = document.getElementById('edit-input-memo').value.trim();
-      if (!topic) return;
+      const rawMemo = document.getElementById('edit-input-memo').value.trim();
+      const memo = rawMemo ? rawMemo : null;
 
-      try {
-        const res = await fetch('/api/items/' + encodeURIComponent(id), {
-          method: 'PUT',
-          headers: getHeaders(),
-          body: JSON.stringify({ topic, memo })
-        });
-        const data = await safeParseJson(res);
-        if (!res.ok) {
-          if (res.status === 401) throw new Error('Unauthorized');
-          throw new Error(data.error || 'API Error');
-        }
-        // Update local state
-        const idx = itemsState.findIndex(i => i.id === data.item.id);
-        if (idx !== -1) itemsState[idx] = data.item;
-        
-        toggleEditItemForm(false);
-        if (currentView === 'history') renderManagementTable();
-        showToast('タスクを更新しました');
-      } catch (err) {
-        if (err.message === 'Unauthorized') logout();
-        else showToast('更新に失敗しました: ' + err.message);
+      if (!topic || topic.length > 200) {
+        showToast('学習内容は1〜200文字以内で入力してください');
+        return;
       }
+      if (memo && memo.length > 5000) {
+        showToast('メモは5000文字以内で入力してください');
+        return;
+      }
+
+      const duplicate = itemsState.find(i => !i.deleted_at && i.id !== id && i.topic === topic);
+      if (duplicate) {
+        showToast('その学習内容は既に登録されています');
+        return;
+      }
+
+      const idx = itemsState.findIndex(i => i.id === id && !i.deleted_at);
+      if (idx === -1) {
+        showToast('対象のタスクが見つかりません');
+        return;
+      }
+
+      const nowStr = EbbinghausEngine.formatUtcDateTime(new Date());
+      itemsState[idx] = Object.assign({}, itemsState[idx], {
+        topic,
+        memo,
+        updated_at: nowStr
+      });
+
+      outboxState = await OfflineStore.enqueueOperation(currentUser.id, {
+        op_id: OfflineStore.generateUuid(),
+        type: 'update',
+        item_id: id,
+        payload: { topic, memo },
+        client_timestamp: nowStr
+      });
+      await persistLocalSnapshot();
+
+      toggleEditItemForm(false);
+      renderActiveView();
+      syncLocalNotificationSchedules();
+      showToast('タスクを更新しました');
+      syncWithServer({ reason: 'mutation' });
     }
 
     async function handleCreateItem(e) {
       e.preventDefault();
-      const topic = document.getElementById('input-topic').value;
-      const memo = document.getElementById('input-memo').value;
+      if (!currentUser) return;
+      const topic = document.getElementById('input-topic').value.trim();
+      const rawMemo = document.getElementById('input-memo').value.trim();
+      const memo = rawMemo ? rawMemo : null;
 
-      try {
-        const res = await fetch('/api/items', {
-          method: 'POST',
-          headers: getHeaders(),
-          body: JSON.stringify({ topic, memo })
-        });
-        const data = await safeParseJson(res);
-        if (!res.ok) throw new Error(data.error || 'Create failed');
-
-        showToast('新しい学習記録を追加しました');
-        document.getElementById('input-topic').value = '';
-        document.getElementById('input-memo').value = '';
-        toggleAddItemForm(false);
-        fetchItems();
-      } catch (err) {
-        showCustomModal({
-          title: '登録エラー',
-          message: err.message,
-          confirmText: '確認'
-        });
+      if (!topic || topic.length > 200) {
+        showCustomModal({ title: '登録エラー', message: '学習内容は1〜200文字以内で入力してください', confirmText: '確認' });
+        return;
       }
+      if (memo && memo.length > 5000) {
+        showCustomModal({ title: '登録エラー', message: 'メモは5000文字以内で入力してください', confirmText: '確認' });
+        return;
+      }
+
+      const duplicate = itemsState.find(i => !i.deleted_at && i.topic === topic);
+      if (duplicate) {
+        showCustomModal({ title: '登録エラー', message: 'その学習内容は既に登録されています', confirmText: '確認' });
+        return;
+      }
+
+      const now = new Date();
+      const id = OfflineStore.generateUuid();
+      const newItem = EbbinghausEngine.createNewItemRecord({
+        id,
+        user_id: currentUser.id,
+        topic,
+        memo,
+        now
+      });
+
+      itemsState = sortItemsList([newItem, ...itemsState]);
+      recomputeDueItems();
+
+      outboxState = await OfflineStore.enqueueOperation(currentUser.id, {
+        op_id: OfflineStore.generateUuid(),
+        type: 'create',
+        item_id: id,
+        payload: { topic, memo },
+        client_timestamp: newItem.created_at
+      });
+      await persistLocalSnapshot();
+
+      document.getElementById('input-topic').value = '';
+      document.getElementById('input-memo').value = '';
+      toggleAddItemForm(false);
+      renderActiveView();
+      scheduleNextReviewFetch();
+      syncLocalNotificationSchedules();
+      showToast('新しい学習記録を追加しました（1時間後に1回目の復習）');
+      syncWithServer({ reason: 'mutation' });
     }
 
     async function deleteItem(id) {
+      if (!currentUser) return;
       showCustomModal({
         title: '確認',
         message: 'この記録を削除してもよろしいですか？',
         confirmText: '削除',
         cancelText: 'キャンセル',
         onConfirm: async () => {
-          try {
-            const res = await fetch('/api/items/' + encodeURIComponent(id), { method: 'DELETE', headers: getHeaders() });
-            if (!res.ok) {
-              if (res.status === 401) throw new Error('Unauthorized');
-              throw new Error('Failed to delete');
-            }
-            showToast('記録を削除しました');
-            fetchItems();
-          } catch (err) {
-            if (err.message === 'Unauthorized') logout();
-            else showCustomModal({ title: 'エラー', message: '削除に失敗しました', confirmText: 'OK' });
-          }
-        }
-      });
-    }
+          const nowStr = EbbinghausEngine.formatUtcDateTime(new Date());
+          itemsState = itemsState.filter(i => i.id !== id);
+          recomputeDueItems();
 
-    function escapeHtml(str) {
-      if (!str) return '';
-      return str.replace(/[&<>"']/g, function (m) {
-        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m];
+          outboxState = await OfflineStore.enqueueOperation(currentUser.id, {
+            op_id: OfflineStore.generateUuid(),
+            type: 'delete',
+            item_id: id,
+            payload: {},
+            client_timestamp: nowStr
+          });
+          await persistLocalSnapshot();
+
+          renderActiveView();
+          scheduleNextReviewFetch();
+          syncLocalNotificationSchedules();
+          showToast('記録を削除しました');
+          syncWithServer({ reason: 'mutation' });
+        }
       });
     }
 
@@ -2830,10 +3200,7 @@
 
           localStorage.setItem(prefKey, 'true');
           checkbox.checked = true;
-
-          // ローカル通知スケジュールを即時同期（サーバーへのWeb Push登録通信は廃止）
           await syncLocalNotificationSchedules();
-
           showToast('通知がオンになりました。復習の時間にお知らせします！');
         } catch (err) {
           console.error('Notification toggle error:', err);
@@ -2843,7 +3210,7 @@
         }
       } else {
         e.preventDefault();
-        checkbox.checked = true; // 確認まで一旦ON表示のまま
+        checkbox.checked = true;
 
         showCustomModal({
           title: '確認',
@@ -2854,10 +3221,7 @@
             try {
               localStorage.setItem(prefKey, 'false');
               checkbox.checked = false;
-
-              // アプリローカル通知を全解除
               await syncLocalNotificationSchedules();
-
               showToast('通知をオフにしました');
             } catch (err) {
               console.error('Unsubscribe error:', err);
@@ -2871,6 +3235,10 @@
 
     async function handleChangePassword(e) {
       e.preventDefault();
+      if (navigator.onLine === false) {
+        showCustomModal({ title: 'オフライン', message: 'パスワード変更はオンライン時のみ実行できます。', confirmText: 'OK' });
+        return;
+      }
       const currentPassword = document.getElementById('cp-current').value;
       const newPassword = document.getElementById('cp-new').value;
 
@@ -2901,16 +3269,16 @@
       const titleEl = document.getElementById('custom-modal-title');
       const msgEl = document.getElementById('custom-modal-message');
       const buttonsEl = document.getElementById('custom-modal-buttons');
-      
+
       titleEl.textContent = title || '通知';
       if (messageNode) {
         msgEl.replaceChildren(messageNode);
       } else {
         msgEl.textContent = message || '';
       }
-      
+
       buttonsEl.replaceChildren();
-      
+
       const closeModal = () => {
         modal.classList.remove('opacity-100');
         document.getElementById('custom-modal-content').classList.remove('scale-100');
@@ -2933,9 +3301,9 @@
         const confirmBtn = document.createElement('button');
         confirmBtn.type = 'button';
         if (confirmText === '削除') {
-           confirmBtn.className = 'bg-lab-red text-white hover:bg-red-500 font-bold text-sm px-5 py-2 rounded transition shadow-[0_0_10px_rgba(239,68,68,0.3)]';
+          confirmBtn.className = 'bg-lab-red text-white hover:bg-red-500 font-bold text-sm px-5 py-2 rounded transition shadow-[0_0_10px_rgba(239,68,68,0.3)]';
         } else {
-           confirmBtn.className = 'bg-lab-cyan text-black hover:bg-cyan-300 font-bold text-sm px-5 py-2 rounded transition shadow-[0_0_10px_rgba(6,182,212,0.3)]';
+          confirmBtn.className = 'bg-lab-cyan text-black hover:bg-cyan-300 font-bold text-sm px-5 py-2 rounded transition shadow-[0_0_10px_rgba(6,182,212,0.3)]';
         }
         confirmBtn.textContent = confirmText;
         confirmBtn.onclick = () => {
@@ -2944,7 +3312,7 @@
         };
         buttonsEl.appendChild(confirmBtn);
       }
-      
+
       modal.classList.remove('hidden');
       void modal.offsetWidth;
       modal.classList.add('opacity-100');
@@ -2953,12 +3321,11 @@
 
     function showEbbinghausExplanation() {
       showCustomModal({
-        title: 'エビングハウスの忘却曲線',
-        message: 'ドイツの心理学者ヘルマン・エビングハウスが提唱した、人間の記憶が時間とともにどう失われるかを示す曲線です。\n\n適切なタイミングで復習を繰り返すことで、記憶の定着率を高く保つことができます。\n本アプリでは独自のアルゴリズムで、最適な復習タイミングを算出します。',
+        title: 'エビングハウスの忘却曲線（全6回サイクル）',
+        message: '1時間 → 9時間 → 1日 → 2日 → 6日 → 31日 の全6回サイクルで復習することで長期記憶へ定着させます。\n\n復習時の経過時間から推定記憶保持率 R(t) = exp(-t / S_n) をリアルタイム計算し：\n・R(t) ≧ 25%：ステップ進行（定着成功）\n・10% ≦ R(t) ＜ 25%：同じ間隔で再定着\n・R(t) ＜ 10%：1段階戻して再学習\n\nと、実際の記憶状態に合わせて動的に復習スケジュールを調整します。',
         confirmText: '閉じる'
       });
     }
-
   </script>
 </body>
 

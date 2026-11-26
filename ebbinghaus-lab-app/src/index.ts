@@ -1,6 +1,14 @@
 import { Hono, Context, Next } from 'hono';
 import { sign, verify } from 'hono/jwt';
 import { cors } from 'hono/cors';
+import {
+  EBBINGHAUS_INTERVALS_HOURS,
+  STEP_MEMORY_STRENGTHS,
+  formatUtcDateTime,
+  parseUtcTimestamp,
+  addHoursToDate,
+  computeReviewTransition,
+} from './ebbinghaus';
 
 type Bindings = {
   DB: D1Database;
@@ -22,6 +30,8 @@ type Item = {
   next_review_due: string | null;
   last_notified_at: string | null;
   created_at: string;
+  updated_at: string | null;
+  deleted_at: string | null;
 };
 
 type User = {
@@ -29,6 +39,35 @@ type User = {
   username: string;
   password_hash: string;
   created_at: string;
+};
+
+type SyncOpType = 'create' | 'update' | 'review' | 'delete';
+
+type IncomingSyncOp = {
+  op_id?: unknown;
+  type?: unknown;
+  item_id?: unknown;
+  payload?: unknown;
+  client_timestamp?: unknown;
+};
+
+type SyncOpResultStatus =
+  | 'applied'
+  | 'duplicate'
+  | 'conflict_duplicate'
+  | 'conflict_lww'
+  | 'not_found'
+  | 'already_completed'
+  | 'already_deleted'
+  | 'error';
+
+type SyncOpResult = {
+  op_id: string;
+  status: SyncOpResultStatus;
+  item_id: string;
+  existing_item_id?: string;
+  error?: string;
+  review_result?: ReturnType<typeof computeReviewTransition>;
 };
 
 type AppVariables = {
@@ -45,6 +84,10 @@ const MIN_PASSWORD_LEN = 8;
 const MAX_PASSWORD_LEN = 128;
 const MAX_TOPIC_LEN = 200;
 const MAX_MEMO_LEN = 5000;
+const MAX_ID_LEN = 100;
+const MAX_SYNC_OPS_BATCH = 200;
+const MAX_FUTURE_SKEW_MS = 5 * 60 * 1000;
+const MAX_PAST_SKEW_MS = 365 * 24 * 60 * 60 * 1000;
 
 const NATIVE_ALLOWED_ORIGINS = new Set([
   'https://localhost',
@@ -262,6 +305,49 @@ function hasControlChars(str: string): boolean {
   return /[\x00-\x1f\x7f]/.test(str);
 }
 
+function isValidClientId(val: unknown): val is string {
+  return typeof val === 'string' && val.length >= 1 && val.length <= MAX_ID_LEN && !hasControlChars(val) && !/\s/.test(val);
+}
+
+function validateTopicAndMemo(
+  rawTopic: unknown,
+  rawMemo: unknown
+): { ok: true; topic: string; memo: string | null } | { ok: false; error: string } {
+  if (typeof rawTopic !== 'string') {
+    return { ok: false, error: '学習内容（topic）を入力してください' };
+  }
+  if (rawMemo !== undefined && rawMemo !== null && typeof rawMemo !== 'string') {
+    return { ok: false, error: 'メモの形式が不正です' };
+  }
+  const topic = rawTopic.trim();
+  const memo = typeof rawMemo === 'string' && rawMemo.trim() ? rawMemo.trim() : null;
+  if (!topic || topic.length > MAX_TOPIC_LEN) {
+    return { ok: false, error: `学習内容は1〜${MAX_TOPIC_LEN}文字以内で入力してください` };
+  }
+  if (memo && memo.length > MAX_MEMO_LEN) {
+    return { ok: false, error: `メモは${MAX_MEMO_LEN}文字以内で入力してください` };
+  }
+  return { ok: true, topic, memo };
+}
+
+function sanitizeClientTimestamp(rawTs: unknown, serverNow: Date): { date: Date; formatted: string } {
+  const parsed = typeof rawTs === 'string' ? parseUtcTimestamp(rawTs) : null;
+  if (!parsed) {
+    return { date: serverNow, formatted: formatUtcDateTime(serverNow) };
+  }
+  const nowMs = serverNow.getTime();
+  const parsedMs = parsed.getTime();
+  if (parsedMs > nowMs + MAX_FUTURE_SKEW_MS) {
+    return { date: serverNow, formatted: formatUtcDateTime(serverNow) };
+  }
+  const minAllowedMs = nowMs - MAX_PAST_SKEW_MS;
+  if (parsedMs < minAllowedMs) {
+    const clamped = new Date(minAllowedMs);
+    return { date: clamped, formatted: formatUtcDateTime(clamped) };
+  }
+  return { date: parsed, formatted: formatUtcDateTime(parsed) };
+}
+
 async function requireAuth(c: Context<{ Bindings: Bindings; Variables: AppVariables }>, next: Next) {
   checkDbBinding(c);
   const authHeader = c.req.header('Authorization');
@@ -303,27 +389,6 @@ async function requireAuth(c: Context<{ Bindings: Bindings; Variables: AppVariab
   await next();
 }
 
-// ================= DATE & SPACING HELPERS =================
-
-function formatDateTime(d: Date): string {
-  const year = d.getUTCFullYear();
-  const month = String(d.getUTCMonth() + 1).padStart(2, '0');
-  const day = String(d.getUTCDate()).padStart(2, '0');
-  const hours = String(d.getUTCHours()).padStart(2, '0');
-  const mins = String(d.getUTCMinutes()).padStart(2, '0');
-  const secs = String(d.getUTCSeconds()).padStart(2, '0');
-  return `${year}-${month}-${day} ${hours}:${mins}:${secs}`;
-}
-
-const EBBINGHAUS_INTERVALS_HOURS = [1, 9, 24, 48, 144, 744];
-
-function getNextReviewTimestamp(step: number): string {
-  const hours = EBBINGHAUS_INTERVALS_HOURS[step] || 744;
-  const d = new Date();
-  d.setUTCHours(d.getUTCHours() + hours);
-  return formatDateTime(d);
-}
-
 // ================= AUTH ROUTES =================
 
 app.post('/api/auth/register', async (c) => {
@@ -360,7 +425,7 @@ app.post('/api/auth/register', async (c) => {
     .bind(id, username, passHash).run();
 
   const token = await issueAuthToken(id, passHash, secret);
-  return c.json({ token, username });
+  return c.json({ token, username, user: { id, username } });
 });
 
 app.post('/api/auth/login', async (c) => {
@@ -404,7 +469,7 @@ app.post('/api/auth/login', async (c) => {
   }
 
   const token = await issueAuthToken(user.id, activeHash, secret);
-  return c.json({ token, username: user.username });
+  return c.json({ token, username: user.username, user: { id: user.id, username: user.username } });
 });
 
 app.get('/api/auth/me', requireAuth, async (c) => {
@@ -455,17 +520,18 @@ app.put('/api/auth/password', requireAuth, async (c) => {
 // ================= ITEMS ROUTES =================
 
 app.use('/api/items/*', requireAuth);
+app.use('/api/sync', requireAuth);
 
 app.get('/api/items', async (c) => {
   const dueOnly = c.req.query('due') === 'true';
-  const now = formatDateTime(new Date());
+  const now = formatUtcDateTime(new Date());
   const userId = c.get('userId');
 
-  let query = 'SELECT * FROM items WHERE user_id = ? ORDER BY is_completed ASC, next_review_due ASC, created_at DESC';
+  let query = 'SELECT * FROM items WHERE user_id = ? AND deleted_at IS NULL ORDER BY is_completed ASC, next_review_due ASC, created_at DESC';
   let params: unknown[] = [userId];
 
   if (dueOnly) {
-    query = 'SELECT * FROM items WHERE user_id = ? AND is_completed = 0 AND (next_review_due IS NULL OR next_review_due <= ?) ORDER BY next_review_due ASC';
+    query = 'SELECT * FROM items WHERE user_id = ? AND deleted_at IS NULL AND is_completed = 0 AND (next_review_due IS NULL OR next_review_due <= ?) ORDER BY next_review_due ASC';
     params = [userId, now];
   }
 
@@ -475,46 +541,40 @@ app.get('/api/items', async (c) => {
 
 app.post('/api/items', async (c) => {
   const userId = c.get('userId');
-  const body = await parseJsonBody<{ topic?: unknown; memo?: unknown }>(c);
-  if (!body || typeof body.topic !== 'string') {
+  const body = await parseJsonBody<{ id?: unknown; topic?: unknown; memo?: unknown }>(c);
+  if (!body) {
     return c.json({ error: '学習内容（topic）を入力してください' }, 400);
   }
-  if (body.memo !== undefined && body.memo !== null && typeof body.memo !== 'string') {
-    return c.json({ error: 'メモの形式が不正です' }, 400);
+
+  const validated = validateTopicAndMemo(body.topic, body.memo);
+  if (!validated.ok) {
+    return c.json({ error: validated.error }, 400);
   }
 
-  const topicTrimmed = body.topic.trim();
-  const memoTrimmed = typeof body.memo === 'string' && body.memo.trim() ? body.memo.trim() : null;
-
-  if (!topicTrimmed || topicTrimmed.length > MAX_TOPIC_LEN) {
-    return c.json({ error: `学習内容は1〜${MAX_TOPIC_LEN}文字以内で入力してください` }, 400);
-  }
-  if (memoTrimmed && memoTrimmed.length > MAX_MEMO_LEN) {
-    return c.json({ error: `メモは${MAX_MEMO_LEN}文字以内で入力してください` }, 400);
-  }
-
-  const existing = await c.env.DB.prepare('SELECT id FROM items WHERE user_id = ? AND topic = ?')
-    .bind(userId, topicTrimmed).first();
+  const existing = await c.env.DB.prepare('SELECT id FROM items WHERE user_id = ? AND topic = ? AND deleted_at IS NULL')
+    .bind(userId, validated.topic).first();
   if (existing) {
     return c.json({ error: 'その学習内容は既に登録されています' }, 409);
   }
 
-  const id = crypto.randomUUID();
-  const initialMemoryStrength = 0.2;
-  const initialInterval = 1;
+  const id = body.id !== undefined && isValidClientId(body.id) ? body.id : crypto.randomUUID();
+  const now = new Date();
+  const nowStr = formatUtcDateTime(now);
+  const initialMemoryStrength = STEP_MEMORY_STRENGTHS[0];
+  const initialInterval = EBBINGHAUS_INTERVALS_HOURS[0];
   const reviewStep = 0;
-  const nextReviewDue = getNextReviewTimestamp(reviewStep);
+  const nextReviewDue = formatUtcDateTime(addHoursToDate(now, initialInterval));
   const targetMastery = 1.0;
 
   await c.env.DB.prepare(
-    `INSERT INTO items (id, user_id, topic, memo, target_mastery, memory_strength, interval_days, review_step, is_completed, last_reviewed_at, next_review_due, last_notified_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, NULL)`
+    `INSERT INTO items (id, user_id, topic, memo, target_mastery, memory_strength, interval_days, review_step, is_completed, last_reviewed_at, next_review_due, last_notified_at, created_at, updated_at, deleted_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, NULL, ?, ?, NULL)`
   ).bind(
-    id, userId, topicTrimmed, memoTrimmed,
-    targetMastery, initialMemoryStrength, initialInterval, reviewStep, null, nextReviewDue
+    id, userId, validated.topic, validated.memo,
+    targetMastery, initialMemoryStrength, initialInterval, reviewStep, null, nextReviewDue, nowStr, nowStr
   ).run();
 
-  const newItem = await c.env.DB.prepare('SELECT * FROM items WHERE id = ? AND user_id = ?')
+  const newItem = await c.env.DB.prepare('SELECT * FROM items WHERE id = ? AND user_id = ? AND deleted_at IS NULL')
     .bind(id, userId).first<Item>();
   return c.json({ item: newItem }, 201);
 });
@@ -523,39 +583,31 @@ app.put('/api/items/:id', async (c) => {
   const id = c.req.param('id');
   const userId = c.get('userId');
   const body = await parseJsonBody<{ topic?: unknown; memo?: unknown }>(c);
-
-  if (!body || typeof body.topic !== 'string') {
+  if (!body) {
     return c.json({ error: '学習内容（topic）を入力してください' }, 400);
   }
-  if (body.memo !== undefined && body.memo !== null && typeof body.memo !== 'string') {
-    return c.json({ error: 'メモの形式が不正です' }, 400);
+
+  const validated = validateTopicAndMemo(body.topic, body.memo);
+  if (!validated.ok) {
+    return c.json({ error: validated.error }, 400);
   }
 
-  const topic = body.topic.trim();
-  const memo = typeof body.memo === 'string' && body.memo.trim() ? body.memo.trim() : null;
-
-  if (!topic || topic.length > MAX_TOPIC_LEN) {
-    return c.json({ error: `学習内容は1〜${MAX_TOPIC_LEN}文字以内で入力してください` }, 400);
-  }
-  if (memo && memo.length > MAX_MEMO_LEN) {
-    return c.json({ error: `メモは${MAX_MEMO_LEN}文字以内で入力してください` }, 400);
-  }
-
-  const item = await c.env.DB.prepare('SELECT * FROM items WHERE id = ? AND user_id = ?')
+  const item = await c.env.DB.prepare('SELECT * FROM items WHERE id = ? AND user_id = ? AND deleted_at IS NULL')
     .bind(id, userId).first<Item>();
   if (!item) return c.json({ error: 'Item not found' }, 404);
 
-  const duplicate = await c.env.DB.prepare('SELECT id FROM items WHERE user_id = ? AND topic = ? AND id != ?')
-    .bind(userId, topic, id).first();
+  const duplicate = await c.env.DB.prepare('SELECT id FROM items WHERE user_id = ? AND topic = ? AND id != ? AND deleted_at IS NULL')
+    .bind(userId, validated.topic, id).first();
   if (duplicate) {
     return c.json({ error: 'その学習内容は既に登録されています' }, 409);
   }
 
+  const nowStr = formatUtcDateTime(new Date());
   await c.env.DB.prepare(
-    'UPDATE items SET topic = ?, memo = ? WHERE id = ? AND user_id = ?'
-  ).bind(topic, memo, id, userId).run();
+    'UPDATE items SET topic = ?, memo = ?, updated_at = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL'
+  ).bind(validated.topic, validated.memo, nowStr, id, userId).run();
 
-  const updatedItem = await c.env.DB.prepare('SELECT * FROM items WHERE id = ? AND user_id = ?')
+  const updatedItem = await c.env.DB.prepare('SELECT * FROM items WHERE id = ? AND user_id = ? AND deleted_at IS NULL')
     .bind(id, userId).first<Item>();
   return c.json({ item: updatedItem });
 });
@@ -564,41 +616,381 @@ app.put('/api/items/:id/review', async (c) => {
   const id = c.req.param('id');
   const userId = c.get('userId');
 
-  const item = await c.env.DB.prepare('SELECT * FROM items WHERE id = ? AND user_id = ?')
+  const item = await c.env.DB.prepare('SELECT * FROM items WHERE id = ? AND user_id = ? AND deleted_at IS NULL')
     .bind(id, userId).first<Item>();
   if (!item) return c.json({ error: 'Item not found' }, 404);
 
-  const now = formatDateTime(new Date());
-  const newMemoryStrength = Math.min(1.0, Math.round((item.memory_strength + 0.20) * 100) / 100);
-  const nextStep = (item.review_step ?? 0) + 1;
-  const isCompleted = newMemoryStrength >= item.target_mastery ? 1 : 0;
-  const nextReviewDue = isCompleted ? null : getNextReviewTimestamp(nextStep);
+  const now = new Date();
+  const nowStr = formatUtcDateTime(now);
+  const transition = computeReviewTransition(item, now);
 
-  await c.env.DB.prepare(
-    'UPDATE items SET memory_strength = ?, interval_days = ?, review_step = ?, is_completed = ?, last_reviewed_at = ?, next_review_due = ? WHERE id = ? AND user_id = ?'
-  ).bind(
-    newMemoryStrength,
-    EBBINGHAUS_INTERVALS_HOURS[nextStep] || 744,
-    nextStep,
-    isCompleted,
-    now,
-    nextReviewDue,
-    id,
-    userId
-  ).run();
+  if (transition.outcome !== 'already_completed') {
+    await c.env.DB.prepare(
+      'UPDATE items SET memory_strength = ?, interval_days = ?, review_step = ?, is_completed = ?, last_reviewed_at = ?, next_review_due = ?, updated_at = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL'
+    ).bind(
+      transition.memoryStrength,
+      transition.intervalHours,
+      transition.nextStep,
+      transition.isCompleted,
+      transition.lastReviewedAt,
+      transition.nextReviewDue,
+      nowStr,
+      id,
+      userId
+    ).run();
+  }
 
-  const updatedItem = await c.env.DB.prepare('SELECT * FROM items WHERE id = ? AND user_id = ?')
+  const updatedItem = await c.env.DB.prepare('SELECT * FROM items WHERE id = ? AND user_id = ? AND deleted_at IS NULL')
     .bind(id, userId).first<Item>();
-  return c.json({ item: updatedItem });
+  return c.json({ item: updatedItem, review_result: transition });
 });
 
 app.delete('/api/items/:id', async (c) => {
   const id = c.req.param('id');
   const userId = c.get('userId');
+  const nowStr = formatUtcDateTime(new Date());
 
-  await c.env.DB.prepare('DELETE FROM items WHERE id = ? AND user_id = ?')
-    .bind(id, userId).run();
+  await c.env.DB.prepare(
+    'UPDATE items SET deleted_at = ?, updated_at = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL'
+  ).bind(nowStr, nowStr, id, userId).run();
   return c.json({ success: true, id });
+});
+
+// ================= DIFFERENTIAL SYNC ROUTE =================
+
+app.post('/api/sync', async (c) => {
+  if (!checkRateLimit(c, 'api:sync', 120, 60_000)) {
+    return c.json({ error: '同期リクエストが上限を超えました。少し待ってから再試行してください' }, 429);
+  }
+
+  const userId = c.get('userId');
+  const body = await parseJsonBody<{ since?: unknown; ops?: unknown }>(c);
+  if (!body) {
+    return c.json({ error: '同期リクエストの形式が不正です' }, 400);
+  }
+
+  let normalizedSince: string | null = null;
+  if (body.since !== undefined && body.since !== null && body.since !== '') {
+    if (typeof body.since !== 'string') {
+      return c.json({ error: 'since の形式が不正です' }, 400);
+    }
+    const parsedSince = parseUtcTimestamp(body.since);
+    if (!parsedSince) {
+      return c.json({ error: 'since の日時形式が不正です' }, 400);
+    }
+    normalizedSince = formatUtcDateTime(parsedSince);
+  }
+
+  const rawOps = body.ops === undefined || body.ops === null ? [] : body.ops;
+  if (!Array.isArray(rawOps)) {
+    return c.json({ error: 'ops は配列で指定してください' }, 400);
+  }
+  if (rawOps.length > MAX_SYNC_OPS_BATCH) {
+    return c.json({ error: `1回の同期で送信できる操作は最大${MAX_SYNC_OPS_BATCH}件です` }, 400);
+  }
+
+  const serverNow = new Date();
+  const serverNowStr = formatUtcDateTime(serverNow);
+
+  type NormalizedOpEntry = {
+    raw: IncomingSyncOp;
+    index: number;
+    ts: { date: Date; formatted: string };
+  };
+
+  const orderedEntries: NormalizedOpEntry[] = rawOps.map((raw, index) => {
+    const obj = (raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}) as IncomingSyncOp;
+    return {
+      raw: obj,
+      index,
+      ts: sanitizeClientTimestamp(obj.client_timestamp, serverNow),
+    };
+  });
+
+  // Sort by client_timestamp ascending while preserving submission order on ties
+  orderedEntries.sort((a, b) => {
+    const diff = a.ts.date.getTime() - b.ts.date.getTime();
+    return diff !== 0 ? diff : a.index - b.index;
+  });
+
+  const results: SyncOpResult[] = [];
+  const extraItemIds = new Set<string>();
+
+  for (const entry of orderedEntries) {
+    const raw = entry.raw;
+    const opId = isValidClientId(raw.op_id) ? raw.op_id : null;
+    const itemId = isValidClientId(raw.item_id) ? raw.item_id : null;
+    const opType = typeof raw.type === 'string' ? raw.type : null;
+
+    if (!opId || !itemId || !opType || !['create', 'update', 'review', 'delete'].includes(opType)) {
+      results.push({
+        op_id: opId || `invalid_${entry.index}`,
+        status: 'error',
+        item_id: itemId || '',
+        error: '同期操作の必須項目が不正です',
+      });
+      continue;
+    }
+
+    const typedOpType = opType as SyncOpType;
+
+    // 1. Idempotency check in sync_ops
+    const existingOp = await c.env.DB.prepare(
+      'SELECT op_id, user_id, status FROM sync_ops WHERE op_id = ?'
+    ).bind(opId).first<{ op_id: string; user_id: string; status: string }>();
+
+    if (existingOp) {
+      if (existingOp.user_id !== userId) {
+        results.push({ op_id: opId, status: 'error', item_id: itemId, error: 'Invalid operation ID' });
+      } else {
+        extraItemIds.add(itemId);
+        results.push({ op_id: opId, status: 'duplicate', item_id: itemId });
+      }
+      continue;
+    }
+
+    const payload = (raw.payload && typeof raw.payload === 'object' && !Array.isArray(raw.payload)
+      ? raw.payload
+      : {}) as { topic?: unknown; memo?: unknown };
+
+    const recordOpOnlyStmt = (status: SyncOpResultStatus) =>
+      c.env.DB.prepare(
+        'INSERT INTO sync_ops (op_id, user_id, item_id, op_type, status, applied_at) VALUES (?, ?, ?, ?, ?, ?)'
+      ).bind(opId, userId, itemId, typedOpType, status, serverNowStr);
+
+    if (typedOpType === 'create') {
+      const validated = validateTopicAndMemo(payload.topic, payload.memo);
+      if (!validated.ok) {
+        await recordOpOnlyStmt('error').run();
+        results.push({ op_id: opId, status: 'error', item_id: itemId, error: validated.error });
+        continue;
+      }
+
+      const existingById = await c.env.DB.prepare('SELECT id, user_id FROM items WHERE id = ?')
+        .bind(itemId).first<{ id: string; user_id: string }>();
+
+      if (existingById) {
+        const status: SyncOpResultStatus = existingById.user_id === userId ? 'duplicate' : 'error';
+        await recordOpOnlyStmt(status).run();
+        if (existingById.user_id === userId) extraItemIds.add(itemId);
+        results.push({
+          op_id: opId,
+          status,
+          item_id: itemId,
+          error: status === 'error' ? 'Invalid item ID' : undefined,
+        });
+        continue;
+      }
+
+      const duplicateTopic = await c.env.DB.prepare(
+        'SELECT id FROM items WHERE user_id = ? AND topic = ? AND deleted_at IS NULL'
+      ).bind(userId, validated.topic).first<{ id: string }>();
+
+      if (duplicateTopic) {
+        await recordOpOnlyStmt('conflict_duplicate').run();
+        extraItemIds.add(duplicateTopic.id);
+        results.push({
+          op_id: opId,
+          status: 'conflict_duplicate',
+          item_id: itemId,
+          existing_item_id: duplicateTopic.id,
+          error: 'その学習内容は既に登録されています',
+        });
+        continue;
+      }
+
+      const initialInterval = EBBINGHAUS_INTERVALS_HOURS[0];
+      const nextReviewDue = formatUtcDateTime(addHoursToDate(entry.ts.date, initialInterval));
+
+      await c.env.DB.batch([
+        c.env.DB.prepare(
+          `INSERT INTO items (id, user_id, topic, memo, target_mastery, memory_strength, interval_days, review_step, is_completed, last_reviewed_at, next_review_due, last_notified_at, created_at, updated_at, deleted_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, NULL, ?, ?, NULL)`
+        ).bind(
+          itemId, userId, validated.topic, validated.memo,
+          1.0, STEP_MEMORY_STRENGTHS[0], initialInterval, 0,
+          null, nextReviewDue, entry.ts.formatted, serverNowStr
+        ),
+        recordOpOnlyStmt('applied'),
+      ]);
+
+      extraItemIds.add(itemId);
+      results.push({ op_id: opId, status: 'applied', item_id: itemId });
+      continue;
+    }
+
+    if (typedOpType === 'update') {
+      const validated = validateTopicAndMemo(payload.topic, payload.memo);
+      if (!validated.ok) {
+        await recordOpOnlyStmt('error').run();
+        results.push({ op_id: opId, status: 'error', item_id: itemId, error: validated.error });
+        continue;
+      }
+
+      const item = await c.env.DB.prepare('SELECT * FROM items WHERE id = ? AND user_id = ?')
+        .bind(itemId, userId).first<Item>();
+
+      if (!item || item.deleted_at !== null) {
+        await recordOpOnlyStmt('not_found').run();
+        if (item) extraItemIds.add(itemId);
+        results.push({ op_id: opId, status: 'not_found', item_id: itemId });
+        continue;
+      }
+
+      // LWW conflict check against stored updated_at
+      if (item.updated_at && entry.ts.formatted < item.updated_at) {
+        await recordOpOnlyStmt('conflict_lww').run();
+        extraItemIds.add(itemId);
+        results.push({ op_id: opId, status: 'conflict_lww', item_id: itemId });
+        continue;
+      }
+
+      const duplicateTopic = await c.env.DB.prepare(
+        'SELECT id FROM items WHERE user_id = ? AND topic = ? AND id != ? AND deleted_at IS NULL'
+      ).bind(userId, validated.topic, itemId).first<{ id: string }>();
+
+      if (duplicateTopic) {
+        await recordOpOnlyStmt('conflict_duplicate').run();
+        extraItemIds.add(itemId);
+        extraItemIds.add(duplicateTopic.id);
+        results.push({
+          op_id: opId,
+          status: 'conflict_duplicate',
+          item_id: itemId,
+          existing_item_id: duplicateTopic.id,
+          error: 'その学習内容は既に登録されています',
+        });
+        continue;
+      }
+
+      await c.env.DB.batch([
+        c.env.DB.prepare(
+          'UPDATE items SET topic = ?, memo = ?, updated_at = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL'
+        ).bind(validated.topic, validated.memo, serverNowStr, itemId, userId),
+        recordOpOnlyStmt('applied'),
+      ]);
+
+      extraItemIds.add(itemId);
+      results.push({ op_id: opId, status: 'applied', item_id: itemId });
+      continue;
+    }
+
+    if (typedOpType === 'review') {
+      const item = await c.env.DB.prepare('SELECT * FROM items WHERE id = ? AND user_id = ?')
+        .bind(itemId, userId).first<Item>();
+
+      if (!item || item.deleted_at !== null) {
+        await recordOpOnlyStmt('not_found').run();
+        if (item) extraItemIds.add(itemId);
+        results.push({ op_id: opId, status: 'not_found', item_id: itemId });
+        continue;
+      }
+
+      if (item.is_completed === 1) {
+        await recordOpOnlyStmt('already_completed').run();
+        extraItemIds.add(itemId);
+        results.push({ op_id: opId, status: 'already_completed', item_id: itemId });
+        continue;
+      }
+
+      let reviewDate = entry.ts.date;
+      const lastReviewedDate = parseUtcTimestamp(item.last_reviewed_at);
+      if (lastReviewedDate && reviewDate.getTime() < lastReviewedDate.getTime()) {
+        reviewDate = lastReviewedDate;
+      }
+
+      const transition = computeReviewTransition(item, reviewDate);
+
+      await c.env.DB.batch([
+        c.env.DB.prepare(
+          'UPDATE items SET memory_strength = ?, interval_days = ?, review_step = ?, is_completed = ?, last_reviewed_at = ?, next_review_due = ?, updated_at = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL'
+        ).bind(
+          transition.memoryStrength,
+          transition.intervalHours,
+          transition.nextStep,
+          transition.isCompleted,
+          transition.lastReviewedAt,
+          transition.nextReviewDue,
+          serverNowStr,
+          itemId,
+          userId
+        ),
+        recordOpOnlyStmt('applied'),
+      ]);
+
+      extraItemIds.add(itemId);
+      results.push({
+        op_id: opId,
+        status: 'applied',
+        item_id: itemId,
+        review_result: transition,
+      });
+      continue;
+    }
+
+    // delete
+    const item = await c.env.DB.prepare('SELECT * FROM items WHERE id = ? AND user_id = ?')
+      .bind(itemId, userId).first<Item>();
+
+    if (!item) {
+      await recordOpOnlyStmt('not_found').run();
+      results.push({ op_id: opId, status: 'not_found', item_id: itemId });
+      continue;
+    }
+
+    if (item.deleted_at !== null) {
+      await recordOpOnlyStmt('already_deleted').run();
+      extraItemIds.add(itemId);
+      results.push({ op_id: opId, status: 'already_deleted', item_id: itemId });
+      continue;
+    }
+
+    await c.env.DB.batch([
+      c.env.DB.prepare(
+        'UPDATE items SET deleted_at = ?, updated_at = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL'
+      ).bind(entry.ts.formatted, serverNowStr, itemId, userId),
+      recordOpOnlyStmt('applied'),
+    ]);
+
+    extraItemIds.add(itemId);
+    results.push({ op_id: opId, status: 'applied', item_id: itemId });
+  }
+
+  // Fetch changes
+  let fullSync = false;
+  let changes: Item[] = [];
+
+  if (!normalizedSince) {
+    fullSync = true;
+    const { results: rows } = await c.env.DB.prepare(
+      'SELECT * FROM items WHERE user_id = ? AND deleted_at IS NULL ORDER BY is_completed ASC, next_review_due ASC, created_at DESC'
+    ).bind(userId).all<Item>();
+    changes = rows || [];
+  } else {
+    const { results: rows } = await c.env.DB.prepare(
+      'SELECT * FROM items WHERE user_id = ? AND COALESCE(updated_at, created_at) >= ? ORDER BY COALESCE(updated_at, created_at) ASC'
+    ).bind(userId, normalizedSince).all<Item>();
+    changes = rows || [];
+
+    const existingChangeIds = new Set(changes.map(it => it.id));
+    for (const extraId of extraItemIds) {
+      if (!existingChangeIds.has(extraId)) {
+        const extraItem = await c.env.DB.prepare('SELECT * FROM items WHERE id = ? AND user_id = ?')
+          .bind(extraId, userId).first<Item>();
+        if (extraItem) {
+          changes.push(extraItem);
+          existingChangeIds.add(extraId);
+        }
+      }
+    }
+  }
+
+  return c.json({
+    server_time: serverNowStr,
+    full_sync: fullSync,
+    results,
+    changes,
+  });
 });
 
 export const honoApp = app;
