@@ -85,9 +85,17 @@ const MAX_PASSWORD_LEN = 128;
 const MAX_TOPIC_LEN = 200;
 const MAX_MEMO_LEN = 5000;
 const MAX_ID_LEN = 100;
-const MAX_SYNC_OPS_BATCH = 200;
+const MAX_BODY_BYTES_DEFAULT = 32 * 1024; // 32 KB
+const MAX_BODY_BYTES_SYNC = 256 * 1024; // 256 KB
+const MAX_SYNC_OPS_BATCH = 100;
+const MAX_ITEMS_PER_USER = 1000;
+const SYNC_OPS_TTL_DAYS = 30;
+const MAX_RATE_LIMIT_ENTRIES = 2000;
 const MAX_FUTURE_SKEW_MS = 5 * 60 * 1000;
 const MAX_PAST_SKEW_MS = 365 * 24 * 60 * 60 * 1000;
+
+const CSP_HEADER_VALUE =
+  "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://ebbinghaus-lab-app.ryomawatanabe-0921.workers.dev http://127.0.0.1:8787 http://localhost:8787; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'";
 
 const NATIVE_ALLOWED_ORIGINS = new Set([
   'https://localhost',
@@ -103,7 +111,7 @@ const LOCAL_DEV_ORIGINS = new Set([
   'http://127.0.0.1:5501',
 ]);
 
-// ================= SECURITY HEADERS & CORS =================
+// ================= SECURITY HEADERS, CORS & GLOBAL RATE LIMIT =================
 
 app.use('*', async (c, next) => {
   await next();
@@ -112,7 +120,7 @@ app.use('*', async (c, next) => {
   c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
   c.header('Permissions-Policy', 'camera=(), geolocation=(), microphone=(), focus-without-user-activation=()');
   c.header('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
-  c.header('Content-Security-Policy', "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'");
+  c.header('Content-Security-Policy', CSP_HEADER_VALUE);
   if (c.req.path.startsWith('/api/')) {
     c.header('Cache-Control', 'no-store');
   }
@@ -145,6 +153,19 @@ app.use('/api/*', cors({
   maxAge: 86400,
 }));
 
+// Global API rate limit (excludes OPTIONS preflight)
+app.use('/api/*', async (c, next) => {
+  if (c.req.method === 'OPTIONS') {
+    await next();
+    return;
+  }
+  const rl = checkRateLimit(c, 'api:global', 180, 60_000);
+  if (!rl.allowed) {
+    return rateLimitExceeded(c, 'リクエストが集中しています。しばらく待ってから再試行してください', rl.retryAfterSec);
+  }
+  await next();
+});
+
 // Global Error Handler: log details internally, never expose internal messages to clients
 app.onError((err, c) => {
   console.error('Unhandled error:', err);
@@ -156,29 +177,49 @@ app.onError((err, c) => {
 type RateBucket = { count: number; resetAt: number };
 const rateLimitStore = new Map<string, RateBucket>();
 
-function checkRateLimit(c: Context, scope: string, maxRequests: number, windowMs: number): boolean {
-  const now = Date.now();
-  if (rateLimitStore.size > 1000) {
-    for (const [key, bucket] of rateLimitStore.entries()) {
-      if (bucket.resetAt <= now) rateLimitStore.delete(key);
-    }
+function pruneRateLimitStore(now: number) {
+  if (rateLimitStore.size < MAX_RATE_LIMIT_ENTRIES) return;
+  for (const [key, bucket] of rateLimitStore.entries()) {
+    if (bucket.resetAt <= now) rateLimitStore.delete(key);
   }
+  while (rateLimitStore.size >= MAX_RATE_LIMIT_ENTRIES) {
+    const oldestKey = rateLimitStore.keys().next().value;
+    if (oldestKey === undefined) break;
+    rateLimitStore.delete(oldestKey);
+  }
+}
+
+function checkRateLimit(
+  c: Context,
+  scope: string,
+  maxRequests: number,
+  windowMs: number,
+  subjectKey?: string
+): { allowed: boolean; retryAfterSec: number } {
+  const now = Date.now();
+  pruneRateLimitStore(now);
 
   const clientIp = c.req.header('CF-Connecting-IP') || 'unknown-ip';
-  const key = `${scope}:${clientIp}`;
+  const key = subjectKey ? `${scope}:${subjectKey}:${clientIp}` : `${scope}:${clientIp}`;
   const existing = rateLimitStore.get(key);
 
   if (!existing || existing.resetAt <= now) {
     rateLimitStore.set(key, { count: 1, resetAt: now + windowMs });
-    return true;
+    return { allowed: true, retryAfterSec: 0 };
   }
 
   if (existing.count >= maxRequests) {
-    return false;
+    const retryAfterSec = Math.max(1, Math.ceil((existing.resetAt - now) / 1000));
+    return { allowed: false, retryAfterSec };
   }
 
   existing.count += 1;
-  return true;
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+function rateLimitExceeded(c: Context, message: string, retryAfterSec: number) {
+  c.header('Retry-After', String(retryAfterSec));
+  return c.json({ error: message }, 429);
 }
 
 // ================= CRYPTO & AUTH HELPERS =================
@@ -291,13 +332,78 @@ function checkDbBinding(c: { env: Bindings }) {
   }
 }
 
-async function parseJsonBody<T = Record<string, unknown>>(c: Context): Promise<T | null> {
+async function readTextWithLimit(req: Request, maxBytes: number): Promise<{ ok: true; text: string } | { ok: false; tooLarge: boolean }> {
+  const contentLengthHeader = req.headers.get('Content-Length');
+  if (contentLengthHeader !== null) {
+    const declared = Number(contentLengthHeader);
+    if (Number.isFinite(declared) && declared > maxBytes) {
+      return { ok: false, tooLarge: true };
+    }
+  }
+
+  if (!req.body) {
+    try {
+      const txt = await req.text();
+      const byteLen = new TextEncoder().encode(txt).byteLength;
+      if (byteLen > maxBytes) return { ok: false, tooLarge: true };
+      return { ok: true, text: txt };
+    } catch {
+      return { ok: false, tooLarge: false };
+    }
+  }
+
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
   try {
-    const parsed = await c.req.json();
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
-    return parsed as T;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel().catch(() => {});
+        return { ok: false, tooLarge: true };
+      }
+      chunks.push(value);
+    }
   } catch {
-    return null;
+    return { ok: false, tooLarge: false };
+  }
+
+  const merged = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { ok: true, text: new TextDecoder().decode(merged) };
+}
+
+type ParseJsonResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; status: 400 | 413; error: string };
+
+async function parseJsonBody<T = Record<string, unknown>>(
+  c: Context,
+  maxBytes = MAX_BODY_BYTES_DEFAULT
+): Promise<ParseJsonResult<T>> {
+  const readResult = await readTextWithLimit(c.req.raw, maxBytes);
+  if (!readResult.ok) {
+    if (readResult.tooLarge) {
+      return { ok: false, status: 413, error: 'リクエストサイズが大きすぎます' };
+    }
+    return { ok: false, status: 400, error: 'リクエストの形式が不正です' };
+  }
+  try {
+    const parsed = JSON.parse(readResult.text);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { ok: false, status: 400, error: 'JSONオブジェクトを指定してください' };
+    }
+    return { ok: true, data: parsed as T };
+  } catch {
+    return { ok: false, status: 400, error: 'JSONの構文が不正です' };
   }
 }
 
@@ -348,6 +454,13 @@ function sanitizeClientTimestamp(rawTs: unknown, serverNow: Date): { date: Date;
   return { date: parsed, formatted: formatUtcDateTime(parsed) };
 }
 
+async function getActiveItemCount(db: D1Database, userId: string): Promise<number> {
+  const row = await db.prepare(
+    'SELECT COUNT(*) AS cnt FROM items WHERE user_id = ? AND deleted_at IS NULL'
+  ).bind(userId).first<{ cnt: number }>();
+  return Number(row?.cnt ?? 0);
+}
+
 async function requireAuth(c: Context<{ Bindings: Bindings; Variables: AppVariables }>, next: Next) {
   checkDbBinding(c);
   const authHeader = c.req.header('Authorization');
@@ -393,13 +506,18 @@ async function requireAuth(c: Context<{ Bindings: Bindings; Variables: AppVariab
 
 app.post('/api/auth/register', async (c) => {
   checkDbBinding(c);
-  if (!checkRateLimit(c, 'auth:register', 5, 60_000)) {
-    return c.json({ error: '試行回数が上限を超えました。1分ほど待ってから再試行してください' }, 429);
+  const rl = checkRateLimit(c, 'auth:register', 5, 60_000);
+  if (!rl.allowed) {
+    return rateLimitExceeded(c, '試行回数が上限を超えました。1分ほど待ってから再試行してください', rl.retryAfterSec);
   }
 
   const secret = getJwtSecret(c);
-  const body = await parseJsonBody<{ username?: unknown; password?: unknown }>(c);
-  if (!body || typeof body.username !== 'string' || typeof body.password !== 'string') {
+  const bodyRes = await parseJsonBody<{ username?: unknown; password?: unknown }>(c, MAX_BODY_BYTES_DEFAULT);
+  if (!bodyRes.ok) {
+    return c.json({ error: bodyRes.error }, bodyRes.status);
+  }
+  const body = bodyRes.data;
+  if (typeof body.username !== 'string' || typeof body.password !== 'string') {
     return c.json({ error: 'ユーザー名とパスワードを入力してください' }, 400);
   }
 
@@ -430,13 +548,18 @@ app.post('/api/auth/register', async (c) => {
 
 app.post('/api/auth/login', async (c) => {
   checkDbBinding(c);
-  if (!checkRateLimit(c, 'auth:login', 10, 60_000)) {
-    return c.json({ error: 'ログイン試行回数が上限を超えました。1分ほど待ってから再試行してください' }, 429);
+  const rl = checkRateLimit(c, 'auth:login', 10, 60_000);
+  if (!rl.allowed) {
+    return rateLimitExceeded(c, 'ログイン試行回数が上限を超えました。1分ほど待ってから再試行してください', rl.retryAfterSec);
   }
 
   const secret = getJwtSecret(c);
-  const body = await parseJsonBody<{ username?: unknown; password?: unknown }>(c);
-  if (!body || typeof body.username !== 'string' || typeof body.password !== 'string') {
+  const bodyRes = await parseJsonBody<{ username?: unknown; password?: unknown }>(c, MAX_BODY_BYTES_DEFAULT);
+  if (!bodyRes.ok) {
+    return c.json({ error: bodyRes.error }, bodyRes.status);
+  }
+  const body = bodyRes.data;
+  if (typeof body.username !== 'string' || typeof body.password !== 'string') {
     return c.json({ error: 'ユーザー名とパスワードを入力してください' }, 400);
   }
 
@@ -474,6 +597,10 @@ app.post('/api/auth/login', async (c) => {
 
 app.get('/api/auth/me', requireAuth, async (c) => {
   const user = c.get('userRecord');
+  const rl = checkRateLimit(c, 'auth:me', 60, 60_000, user.id);
+  if (!rl.allowed) {
+    return rateLimitExceeded(c, 'リクエストが多すぎます。しばらく待ってから再試行してください', rl.retryAfterSec);
+  }
   return c.json({
     user: {
       id: user.id,
@@ -484,15 +611,20 @@ app.get('/api/auth/me', requireAuth, async (c) => {
 });
 
 app.put('/api/auth/password', requireAuth, async (c) => {
-  if (!checkRateLimit(c, 'auth:password', 10, 60_000)) {
-    return c.json({ error: '試行回数が上限を超えました。しばらく待ってから再試行してください' }, 429);
+  const user = c.get('userRecord');
+  const rl = checkRateLimit(c, 'auth:password', 10, 60_000, user.id);
+  if (!rl.allowed) {
+    return rateLimitExceeded(c, '試行回数が上限を超えました。しばらく待ってから再試行してください', rl.retryAfterSec);
   }
 
   const secret = getJwtSecret(c);
-  const user = c.get('userRecord');
-  const body = await parseJsonBody<{ currentPassword?: unknown; newPassword?: unknown }>(c);
+  const bodyRes = await parseJsonBody<{ currentPassword?: unknown; newPassword?: unknown }>(c, MAX_BODY_BYTES_DEFAULT);
+  if (!bodyRes.ok) {
+    return c.json({ error: bodyRes.error }, bodyRes.status);
+  }
+  const body = bodyRes.data;
 
-  if (!body || typeof body.currentPassword !== 'string' || typeof body.newPassword !== 'string' || !body.currentPassword || !body.newPassword) {
+  if (typeof body.currentPassword !== 'string' || typeof body.newPassword !== 'string' || !body.currentPassword || !body.newPassword) {
     return c.json({ error: '現在のパスワードと新しいパスワードを入力してください' }, 400);
   }
 
@@ -522,10 +654,15 @@ app.put('/api/auth/password', requireAuth, async (c) => {
 app.use('/api/items/*', requireAuth);
 app.use('/api/sync', requireAuth);
 
-app.get('/api/items', async (c) => {
+app.get('/api/items', requireAuth, async (c) => {
+  const userId = c.get('userId');
+  const rl = checkRateLimit(c, 'items:read', 120, 60_000, userId);
+  if (!rl.allowed) {
+    return rateLimitExceeded(c, 'リクエストが多すぎます。しばらく待ってから再試行してください', rl.retryAfterSec);
+  }
+
   const dueOnly = c.req.query('due') === 'true';
   const now = formatUtcDateTime(new Date());
-  const userId = c.get('userId');
 
   let query = 'SELECT * FROM items WHERE user_id = ? AND deleted_at IS NULL ORDER BY is_completed ASC, next_review_due ASC, created_at DESC';
   let params: unknown[] = [userId];
@@ -539,25 +676,48 @@ app.get('/api/items', async (c) => {
   return c.json({ items: results || [], today: now });
 });
 
-app.post('/api/items', async (c) => {
+app.post('/api/items', requireAuth, async (c) => {
   const userId = c.get('userId');
-  const body = await parseJsonBody<{ id?: unknown; topic?: unknown; memo?: unknown }>(c);
-  if (!body) {
-    return c.json({ error: '学習内容（topic）を入力してください' }, 400);
+  const rl = checkRateLimit(c, 'items:write', 60, 60_000, userId);
+  if (!rl.allowed) {
+    return rateLimitExceeded(c, '操作回数が上限を超えました。しばらく待ってから再試行してください', rl.retryAfterSec);
   }
+
+  const bodyRes = await parseJsonBody<{ id?: unknown; topic?: unknown; memo?: unknown }>(c, MAX_BODY_BYTES_DEFAULT);
+  if (!bodyRes.ok) {
+    return c.json({ error: bodyRes.error }, bodyRes.status);
+  }
+  const body = bodyRes.data;
 
   const validated = validateTopicAndMemo(body.topic, body.memo);
   if (!validated.ok) {
     return c.json({ error: validated.error }, 400);
   }
 
-  const existing = await c.env.DB.prepare('SELECT id FROM items WHERE user_id = ? AND topic = ? AND deleted_at IS NULL')
+  let id = crypto.randomUUID();
+  if (body.id !== undefined) {
+    if (!isValidClientId(body.id)) {
+      return c.json({ error: 'IDの形式が不正です' }, 400);
+    }
+    const existingById = await c.env.DB.prepare('SELECT id FROM items WHERE id = ?')
+      .bind(body.id).first();
+    if (existingById) {
+      return c.json({ error: '指定されたIDは使用できません' }, 409);
+    }
+    id = body.id;
+  }
+
+  const existingTopic = await c.env.DB.prepare('SELECT id FROM items WHERE user_id = ? AND topic = ? AND deleted_at IS NULL')
     .bind(userId, validated.topic).first();
-  if (existing) {
+  if (existingTopic) {
     return c.json({ error: 'その学習内容は既に登録されています' }, 409);
   }
 
-  const id = body.id !== undefined && isValidClientId(body.id) ? body.id : crypto.randomUUID();
+  const activeCount = await getActiveItemCount(c.env.DB, userId);
+  if (activeCount >= MAX_ITEMS_PER_USER) {
+    return c.json({ error: `登録可能な学習項目の上限（${MAX_ITEMS_PER_USER}件）に達しました` }, 400);
+  }
+
   const now = new Date();
   const nowStr = formatUtcDateTime(now);
   const initialMemoryStrength = STEP_MEMORY_STRENGTHS[0];
@@ -579,13 +739,19 @@ app.post('/api/items', async (c) => {
   return c.json({ item: newItem }, 201);
 });
 
-app.put('/api/items/:id', async (c) => {
-  const id = c.req.param('id');
+app.put('/api/items/:id', requireAuth, async (c) => {
   const userId = c.get('userId');
-  const body = await parseJsonBody<{ topic?: unknown; memo?: unknown }>(c);
-  if (!body) {
-    return c.json({ error: '学習内容（topic）を入力してください' }, 400);
+  const rl = checkRateLimit(c, 'items:write', 60, 60_000, userId);
+  if (!rl.allowed) {
+    return rateLimitExceeded(c, '操作回数が上限を超えました。しばらく待ってから再試行してください', rl.retryAfterSec);
   }
+
+  const id = c.req.param('id');
+  const bodyRes = await parseJsonBody<{ topic?: unknown; memo?: unknown }>(c, MAX_BODY_BYTES_DEFAULT);
+  if (!bodyRes.ok) {
+    return c.json({ error: bodyRes.error }, bodyRes.status);
+  }
+  const body = bodyRes.data;
 
   const validated = validateTopicAndMemo(body.topic, body.memo);
   if (!validated.ok) {
@@ -612,10 +778,14 @@ app.put('/api/items/:id', async (c) => {
   return c.json({ item: updatedItem });
 });
 
-app.put('/api/items/:id/review', async (c) => {
-  const id = c.req.param('id');
+app.put('/api/items/:id/review', requireAuth, async (c) => {
   const userId = c.get('userId');
+  const rl = checkRateLimit(c, 'items:write', 60, 60_000, userId);
+  if (!rl.allowed) {
+    return rateLimitExceeded(c, '操作回数が上限を超えました。しばらく待ってから再試行してください', rl.retryAfterSec);
+  }
 
+  const id = c.req.param('id');
   const item = await c.env.DB.prepare('SELECT * FROM items WHERE id = ? AND user_id = ? AND deleted_at IS NULL')
     .bind(id, userId).first<Item>();
   if (!item) return c.json({ error: 'Item not found' }, 404);
@@ -645,9 +815,14 @@ app.put('/api/items/:id/review', async (c) => {
   return c.json({ item: updatedItem, review_result: transition });
 });
 
-app.delete('/api/items/:id', async (c) => {
-  const id = c.req.param('id');
+app.delete('/api/items/:id', requireAuth, async (c) => {
   const userId = c.get('userId');
+  const rl = checkRateLimit(c, 'items:write', 60, 60_000, userId);
+  if (!rl.allowed) {
+    return rateLimitExceeded(c, '操作回数が上限を超えました。しばらく待ってから再試行してください', rl.retryAfterSec);
+  }
+
+  const id = c.req.param('id');
   const nowStr = formatUtcDateTime(new Date());
 
   await c.env.DB.prepare(
@@ -658,16 +833,18 @@ app.delete('/api/items/:id', async (c) => {
 
 // ================= DIFFERENTIAL SYNC ROUTE =================
 
-app.post('/api/sync', async (c) => {
-  if (!checkRateLimit(c, 'api:sync', 120, 60_000)) {
-    return c.json({ error: '同期リクエストが上限を超えました。少し待ってから再試行してください' }, 429);
+app.post('/api/sync', requireAuth, async (c) => {
+  const userId = c.get('userId');
+  const rl = checkRateLimit(c, 'api:sync', 40, 60_000, userId);
+  if (!rl.allowed) {
+    return rateLimitExceeded(c, '同期リクエストが上限を超えました。少し待ってから再試行してください', rl.retryAfterSec);
   }
 
-  const userId = c.get('userId');
-  const body = await parseJsonBody<{ since?: unknown; ops?: unknown }>(c);
-  if (!body) {
-    return c.json({ error: '同期リクエストの形式が不正です' }, 400);
+  const bodyRes = await parseJsonBody<{ since?: unknown; ops?: unknown }>(c, MAX_BODY_BYTES_SYNC);
+  if (!bodyRes.ok) {
+    return c.json({ error: bodyRes.error }, bodyRes.status);
   }
+  const body = bodyRes.data;
 
   let normalizedSince: string | null = null;
   if (body.since !== undefined && body.since !== null && body.since !== '') {
@@ -715,6 +892,7 @@ app.post('/api/sync', async (c) => {
 
   const results: SyncOpResult[] = [];
   const extraItemIds = new Set<string>();
+  let activeCountCache: number | null = null;
 
   for (const entry of orderedEntries) {
     const raw = entry.raw;
@@ -799,6 +977,16 @@ app.post('/api/sync', async (c) => {
         continue;
       }
 
+      if (activeCountCache === null) {
+        activeCountCache = await getActiveItemCount(c.env.DB, userId);
+      }
+      if (activeCountCache >= MAX_ITEMS_PER_USER) {
+        const limitErr = `登録可能な学習項目の上限（${MAX_ITEMS_PER_USER}件）に達しました`;
+        await recordOpOnlyStmt('error').run();
+        results.push({ op_id: opId, status: 'error', item_id: itemId, error: limitErr });
+        continue;
+      }
+
       const initialInterval = EBBINGHAUS_INTERVALS_HOURS[0];
       const nextReviewDue = formatUtcDateTime(addHoursToDate(entry.ts.date, initialInterval));
 
@@ -814,6 +1002,7 @@ app.post('/api/sync', async (c) => {
         recordOpOnlyStmt('applied'),
       ]);
 
+      activeCountCache += 1;
       extraItemIds.add(itemId);
       results.push({ op_id: opId, status: 'applied', item_id: itemId });
       continue;
@@ -952,8 +1141,20 @@ app.post('/api/sync', async (c) => {
       recordOpOnlyStmt('applied'),
     ]);
 
+    if (activeCountCache !== null && activeCountCache > 0) {
+      activeCountCache -= 1;
+    }
     extraItemIds.add(itemId);
     results.push({ op_id: opId, status: 'applied', item_id: itemId });
+  }
+
+  // Prune old sync_ops beyond retention TTL so D1 storage cannot grow unboundedly
+  try {
+    const ttlCutoff = formatUtcDateTime(new Date(serverNow.getTime() - SYNC_OPS_TTL_DAYS * 86_400_000));
+    await c.env.DB.prepare('DELETE FROM sync_ops WHERE user_id = ? AND applied_at < ?')
+      .bind(userId, ttlCutoff).run();
+  } catch (purgeErr) {
+    console.warn('sync_ops TTL cleanup warning:', purgeErr);
   }
 
   // Fetch changes

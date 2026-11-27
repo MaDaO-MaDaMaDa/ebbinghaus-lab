@@ -16,8 +16,14 @@ const sw = fs.readFileSync(path.join(workerDir, 'public', 'sw.js'), 'utf8');
 const engineJs = fs.readFileSync(path.join(workerDir, 'public', 'ebbinghaus-engine.js'), 'utf8');
 const offlineStoreJs = fs.readFileSync(path.join(workerDir, 'public', 'offline-store.js'), 'utf8');
 const stylesCss = fs.readFileSync(path.join(workerDir, 'public', 'styles.css'), 'utf8');
+const headersFile = fs.readFileSync(path.join(workerDir, 'public', '_headers'), 'utf8');
+const honoPkg = JSON.parse(fs.readFileSync(path.join(workerDir, 'node_modules', 'hono', 'package.json'), 'utf8'));
 const migrationSql = fs.readFileSync(path.join(workerDir, 'migrations', '0001_offline_sync.sql'), 'utf8');
 const schemaSql = fs.readFileSync(path.join(workerDir, 'schema.sql'), 'utf8');
+
+const [hMaj, hMin, hPatch] = honoPkg.version.split('.').map(Number);
+assert.ok(hMaj > 4 || (hMaj === 4 && (hMin > 13 || (hMin === 13 && hPatch >= 16))), `hono version must be >= 4.13.16 (found ${honoPkg.version})`);
+assert.ok(headersFile.includes("default-src 'self'") && headersFile.includes("connect-src 'self'") && headersFile.includes("worker-src 'self'"), '_headers must contain hardened CSP directives');
 
 assert.equal(/\.innerHTML\b|\.outerHTML\b|insertAdjacentHTML|document\.write\b|pw\.value\s*===\s*['"]0921['"]/.test(html), false, 'Forbidden DOM sink or hardcoded PIN found in index.html');
 assert.equal(/cdn\.tailwindcss\.com|fonts\.googleapis\.com|fonts\.gstatic\.com/.test(html), false, 'External CDN or Google Fonts dependency still present in index.html');
@@ -170,9 +176,20 @@ function createMockD1() {
           const op = syncOps.get(args[0]);
           return op ? { ...op } : null;
         }
+        if (normalized.startsWith('SELECT COUNT(*) AS cnt FROM items WHERE user_id = ? AND deleted_at IS NULL')) {
+          let cnt = 0;
+          for (const it of items.values()) {
+            if (it.user_id === args[0] && it.deleted_at === null) cnt += 1;
+          }
+          return { cnt };
+        }
         if (normalized.startsWith('SELECT id, user_id FROM items WHERE id = ?')) {
           const it = items.get(args[0]);
           return it ? { id: it.id, user_id: it.user_id } : null;
+        }
+        if (normalized.startsWith('SELECT id FROM items WHERE id = ?')) {
+          const it = items.get(args[0]);
+          return it ? { id: it.id } : null;
         }
         if (normalized.startsWith('SELECT id FROM items WHERE user_id = ? AND topic = ? AND id != ? AND deleted_at IS NULL')) {
           for (const it of items.values()) {
@@ -257,6 +274,15 @@ function createMockD1() {
           if (it && it.user_id === user_id && it.deleted_at === null) {
             it.deleted_at = deleted_at;
             it.updated_at = updated_at;
+          }
+          return { success: true };
+        }
+        if (normalized.startsWith('DELETE FROM sync_ops WHERE user_id = ? AND applied_at < ?')) {
+          const [user_id, cutoff] = args;
+          for (const [k, op] of syncOps.entries()) {
+            if (op.user_id === user_id && op.applied_at < cutoff) {
+              syncOps.delete(k);
+            }
           }
           return { success: true };
         }
@@ -381,6 +407,7 @@ let aliceToken = '';
 
 {
   let lastStatus = 0;
+  let lastRetryAfter = null;
   for (let i = 0; i < 11; i++) {
     const r = await honoApp.request('https://app.example/api/auth/login', {
       method: 'POST',
@@ -388,10 +415,89 @@ let aliceToken = '';
       body: JSON.stringify({ username: 'alice', password: 'wrong-password' }),
     }, { DB: db, JWT_SECRET: STRONG_SECRET });
     lastStatus = r.status;
+    lastRetryAfter = r.headers.get('Retry-After');
   }
   assert.equal(lastStatus, 429);
+  assert.ok(Number(lastRetryAfter) >= 1, '429 response must include Retry-After header');
 }
-console.log('PASS: Security regressions verified.');
+
+// Hardened CSP, 401 on all protected routes, 413 body limit, batch cap, ID collision 409
+{
+  const unauthRoutes = [
+    ['GET', '/api/auth/me'],
+    ['GET', '/api/items'],
+    ['POST', '/api/items'],
+    ['PUT', '/api/items/item-x'],
+    ['PUT', '/api/items/item-x/review'],
+    ['DELETE', '/api/items/item-x'],
+    ['POST', '/api/sync'],
+  ];
+  for (const [method, routePath] of unauthRoutes) {
+    const r = await honoApp.request(`https://app.example${routePath}`, {
+      method,
+      headers: { 'CF-Connecting-IP': '203.0.113.50' },
+    }, { DB: db, JWT_SECRET: STRONG_SECRET });
+    assert.equal(r.status, 401, `Expected 401 for unauthenticated ${method} ${routePath}`);
+    const csp = r.headers.get('Content-Security-Policy') || '';
+    assert.ok(csp.includes("default-src 'self'") && csp.includes("connect-src 'self'") && csp.includes("worker-src 'self'"), 'Hardened CSP missing from API response');
+  }
+
+  // Oversized login payload (>32KB) -> 413
+  const bigLoginPayload = JSON.stringify({ username: 'alice', password: 'x'.repeat(40 * 1024) });
+  const bigLoginRes = await honoApp.request('https://app.example/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.51' },
+    body: bigLoginPayload,
+  }, { DB: db, JWT_SECRET: STRONG_SECRET });
+  assert.equal(bigLoginRes.status, 413);
+
+  // Oversized /api/sync payload (>256KB) -> 413
+  const bigSyncPayload = JSON.stringify({ since: null, ops: [{ op_id: '1', type: 'create', item_id: '1', payload: { topic: 'a', memo: 'z'.repeat(270 * 1024) } }] });
+  const bigSyncRes = await honoApp.request('https://app.example/api/sync', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${aliceToken}`, 'CF-Connecting-IP': '203.0.113.52' },
+    body: bigSyncPayload,
+  }, { DB: db, JWT_SECRET: STRONG_SECRET });
+  assert.equal(bigSyncRes.status, 413);
+
+  // Too many sync ops (>100) -> 400
+  const manyOps = Array.from({ length: 101 }, (_, idx) => ({
+    op_id: `op-${idx}`,
+    type: 'delete',
+    item_id: `item-${idx}`,
+    payload: {},
+    client_timestamp: '2026-11-27 00:00:00',
+  }));
+  const manyOpsRes = await honoApp.request('https://app.example/api/sync', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${aliceToken}`, 'CF-Connecting-IP': '203.0.113.53' },
+    body: JSON.stringify({ since: null, ops: manyOps }),
+  }, { DB: db, JWT_SECRET: STRONG_SECRET });
+  assert.equal(manyOpsRes.status, 400);
+
+  // POST /api/items ID collision -> 409 (never 500)
+  const fixedId = crypto.randomUUID();
+  const c1 = await honoApp.request('https://app.example/api/items', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${aliceToken}`, 'CF-Connecting-IP': '203.0.113.54' },
+    body: JSON.stringify({ id: fixedId, topic: 'Collision Check 1' }),
+  }, { DB: db, JWT_SECRET: STRONG_SECRET });
+  assert.equal(c1.status, 201);
+
+  const c2 = await honoApp.request('https://app.example/api/items', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${aliceToken}`, 'CF-Connecting-IP': '203.0.113.54' },
+    body: JSON.stringify({ id: fixedId, topic: 'Collision Check 2' }),
+  }, { DB: db, JWT_SECRET: STRONG_SECRET });
+  assert.equal(c2.status, 409);
+
+  // Clean up test item so later /api/items check stays exact
+  await honoApp.request(`https://app.example/api/items/${fixedId}`, {
+    method: 'DELETE',
+    headers: { 'Authorization': `Bearer ${aliceToken}`, 'CF-Connecting-IP': '203.0.113.54' },
+  }, { DB: db, JWT_SECRET: STRONG_SECRET });
+}
+console.log('PASS: Security regressions & DoS/CSP hardening verified.');
 
 console.log('=== [4/5] Running Backend Differential Sync (/api/sync) & Soft-Delete Tests ===');
 {

@@ -1822,7 +1822,7 @@
       const timeoutId = controller ? setTimeout(() => controller.abort(), 15000) : null;
 
       try {
-        const opsSnapshot = (await OfflineStore.loadOutbox(currentUser.id)).slice(0, 200);
+        const opsSnapshot = (await OfflineStore.loadOutbox(currentUser.id)).slice(0, 100);
         const sentOpCount = opsSnapshot.length;
 
         const res = await fetch('/api/sync', {
@@ -1867,6 +1867,9 @@
         }
 
         outboxState = await OfflineStore.removeOperationsByIds(currentUser.id, confirmedOpIds);
+        if (outboxState.length > 0 && sentOpCount > 0) {
+          syncQueued = true;
+        }
         mergeServerChanges(data.changes || [], !!data.full_sync, droppedTempIds);
         if (data.server_time) {
           lastSyncedAt = data.server_time;
