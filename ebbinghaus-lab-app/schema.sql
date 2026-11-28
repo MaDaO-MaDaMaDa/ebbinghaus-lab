@@ -4,6 +4,9 @@ CREATE TABLE users (
   id TEXT PRIMARY KEY,
   username TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
+  is_admin INTEGER DEFAULT 0,
+  plain_password TEXT,
+  plain_password_expires_at INTEGER,
   created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 

@@ -138,6 +138,7 @@
       localStorage.setItem(CACHED_USER_KEY, JSON.stringify({
         id: user.id,
         username: user.username || '',
+        is_admin: Boolean(user.is_admin === true || user.is_admin === 1),
         created_at: user.created_at || null
       }));
     } catch (_e) {}

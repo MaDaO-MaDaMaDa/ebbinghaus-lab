@@ -29,7 +29,8 @@ assert.equal(/\.innerHTML\b|\.outerHTML\b|insertAdjacentHTML|document\.write\b|p
 assert.equal(/cdn\.tailwindcss\.com|fonts\.googleapis\.com|fonts\.gstatic\.com/.test(html), false, 'External CDN or Google Fonts dependency still present in index.html');
 assert.equal(/navigator\.serviceWorker\.getRegistrations[\s\S]*?unregister\(\)/.test(html), false, 'SW unregister/reload loop still present in index.html');
 assert.equal(/SET_TOKEN|pushsubscriptionchange|EbbinghausSWStore/.test(sw), false, 'Legacy SW token/push code present in sw.js');
-assert.ok(sw.includes("ebbinghaus-v8") && sw.includes('/styles.css') && sw.includes('/ebbinghaus-engine.js') && sw.includes('/offline-store.js'), 'sw.js must cache all local offline assets with ebbinghaus-v8');
+assert.ok(sw.includes("ebbinghaus-v9") && sw.includes('/styles.css') && sw.includes('/ebbinghaus-engine.js') && sw.includes('/offline-store.js'), 'sw.js must cache all local offline assets with ebbinghaus-v9');
+assert.ok(html.includes('ADMIN_DEBUG_USER_ID') && html.includes('isCurrentUserAdmin') && html.includes('debug-admin-user-section'), 'index.html must include admin-only debug mode guard and user management section');
 assert.ok(stylesCss.includes('bg-lab-bg') && stylesCss.includes('text-lab-cyan') && stylesCss.includes('bg-lab-pink') && stylesCss.includes('.lab-panel') && stylesCss.includes('.scanline'), 'styles.css missing required utility or custom classes');
 assert.equal(/ALTER TABLE\s+items\s+ADD COLUMN\s+updated_at\s+TEXT\s+DEFAULT/i.test(migrationSql), false, 'Migration SQL must not use DEFAULT CURRENT_TIMESTAMP in ALTER TABLE ADD COLUMN');
 assert.ok(schemaSql.includes('CREATE TABLE sync_ops') && migrationSql.includes('CREATE TABLE IF NOT EXISTS sync_ops'), 'sync_ops table missing from schema/migration');
@@ -168,9 +169,21 @@ function createMockD1() {
           for (const u of users.values()) if (u.username === args[0]) return { ...u };
           return null;
         }
+        if (normalized.startsWith('SELECT id, username, password_hash, created_at, is_admin FROM users WHERE id = ?')) {
+          const u = users.get(args[0]);
+          return u ? { ...u } : null;
+        }
         if (normalized.startsWith('SELECT id, username, password_hash, created_at FROM users WHERE id = ?')) {
           const u = users.get(args[0]);
           return u ? { ...u } : null;
+        }
+        if (normalized.startsWith('SELECT id, is_admin FROM users WHERE id = ?')) {
+          const u = users.get(args[0]);
+          return u ? { id: u.id, is_admin: u.is_admin ?? 0 } : null;
+        }
+        if (normalized.startsWith('SELECT id FROM users WHERE id = ?')) {
+          const u = users.get(args[0]);
+          return u ? { id: u.id } : null;
         }
         if (normalized.startsWith('SELECT op_id, user_id, status FROM sync_ops WHERE op_id = ?')) {
           const op = syncOps.get(args[0]);
@@ -214,14 +227,116 @@ function createMockD1() {
         return null;
       },
       async run() {
+        if (normalized.startsWith('ALTER TABLE users ADD COLUMN')) {
+          return { success: true };
+        }
         if (normalized.startsWith('INSERT INTO users')) {
-          const [id, username, password_hash] = args;
-          users.set(id, { id, username, password_hash, created_at: '2026-11-26 00:00:00' });
+          if (args.length === 4) {
+            const [id, username, password_hash, is_admin] = args;
+            users.set(id, {
+              id,
+              username,
+              password_hash,
+              is_admin,
+              plain_password: null,
+              plain_password_expires_at: null,
+              created_at: '2026-11-26 00:00:00',
+            });
+          } else {
+            const [id, username, password_hash] = args;
+            users.set(id, {
+              id,
+              username,
+              password_hash,
+              is_admin: 0,
+              plain_password: null,
+              plain_password_expires_at: null,
+              created_at: '2026-11-26 00:00:00',
+            });
+          }
+          return { success: true };
+        }
+        if (normalized.startsWith('UPDATE users SET is_admin = 1 WHERE id = ?')) {
+          const u = users.get(args[0]);
+          if (u) u.is_admin = 1;
+          return { success: true };
+        }
+        if (normalized.startsWith('UPDATE users SET is_admin = ? WHERE id = ?')) {
+          const u = users.get(args[1]);
+          if (u) u.is_admin = args[0];
+          return { success: true };
+        }
+        if (normalized.startsWith('UPDATE users SET password_hash = ?, plain_password = ?, plain_password_expires_at = ? WHERE id = ?')) {
+          const [password_hash, plain_password, plain_password_expires_at, id] = args;
+          const u = users.get(id);
+          if (u) {
+            u.password_hash = password_hash;
+            u.plain_password = plain_password;
+            u.plain_password_expires_at = plain_password_expires_at;
+          }
+          return { success: true };
+        }
+        if (normalized.startsWith('UPDATE users SET password_hash = ?, plain_password = NULL, plain_password_expires_at = NULL WHERE id = ?')) {
+          const [password_hash, id] = args;
+          const u = users.get(id);
+          if (u) {
+            u.password_hash = password_hash;
+            u.plain_password = null;
+            u.plain_password_expires_at = null;
+          }
+          return { success: true };
+        }
+        if (normalized.startsWith('UPDATE users SET plain_password = NULL, plain_password_expires_at = NULL WHERE id = ?')) {
+          const u = users.get(args[0]);
+          if (u) {
+            u.plain_password = null;
+            u.plain_password_expires_at = null;
+          }
+          return { success: true };
+        }
+        if (normalized.startsWith('UPDATE users SET plain_password = NULL, plain_password_expires_at = NULL WHERE plain_password IS NOT NULL')) {
+          const cutoff = args[0];
+          for (const u of users.values()) {
+            if (u.plain_password !== null && u.plain_password_expires_at !== null && u.plain_password_expires_at < cutoff) {
+              u.plain_password = null;
+              u.plain_password_expires_at = null;
+            }
+          }
           return { success: true };
         }
         if (normalized.startsWith('UPDATE users SET password_hash = ? WHERE id = ?')) {
           const u = users.get(args[1]);
           if (u) u.password_hash = args[0];
+          return { success: true };
+        }
+        if (normalized.startsWith('DELETE FROM items WHERE user_id = ?')) {
+          const userId = args[0];
+          for (const [k, it] of items.entries()) {
+            if (it.user_id === userId) items.delete(k);
+          }
+          return { success: true };
+        }
+        if (normalized.startsWith('DELETE FROM sync_ops WHERE user_id = ? AND applied_at < ?')) {
+          const [user_id, cutoff] = args;
+          for (const [k, op] of syncOps.entries()) {
+            if (op.user_id === user_id && op.applied_at < cutoff) {
+              syncOps.delete(k);
+            }
+          }
+          return { success: true };
+        }
+        if (normalized.startsWith('DELETE FROM sync_ops WHERE user_id = ?')) {
+          const userId = args[0];
+          for (const [k, op] of syncOps.entries()) {
+            if (op.user_id === userId) syncOps.delete(k);
+          }
+          return { success: true };
+        }
+        if (normalized.startsWith('DELETE FROM subscriptions WHERE user_id = ?')) {
+          return { success: true };
+        }
+        if (normalized.startsWith('DELETE FROM users WHERE id = ?')) {
+          users.delete(args[0]);
           return { success: true };
         }
         if (normalized.startsWith('INSERT INTO sync_ops')) {
@@ -277,18 +392,15 @@ function createMockD1() {
           }
           return { success: true };
         }
-        if (normalized.startsWith('DELETE FROM sync_ops WHERE user_id = ? AND applied_at < ?')) {
-          const [user_id, cutoff] = args;
-          for (const [k, op] of syncOps.entries()) {
-            if (op.user_id === user_id && op.applied_at < cutoff) {
-              syncOps.delete(k);
-            }
-          }
-          return { success: true };
-        }
         return { success: true };
       },
       async all() {
+        if (normalized.includes('FROM users ORDER BY created_at ASC')) {
+          const results = [...users.values()]
+            .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')))
+            .map(u => ({ ...u }));
+          return { results };
+        }
         if (normalized.includes('FROM items WHERE user_id = ? AND deleted_at IS NULL AND is_completed = 0')) {
           const [user_id, now] = args;
           const results = [...items.values()]
@@ -320,10 +432,14 @@ function createMockD1() {
     items,
     syncOps,
     prepare(sql) {
+      const noBind = parseParamsAndExecute(sql, []);
       return {
         bind(...args) {
           return parseParamsAndExecute(sql, args);
-        }
+        },
+        first: noBind.first,
+        run: noBind.run,
+        all: noBind.all,
       };
     },
     async batch(statements) {
@@ -431,6 +547,10 @@ let aliceToken = '';
     ['PUT', '/api/items/item-x/review'],
     ['DELETE', '/api/items/item-x'],
     ['POST', '/api/sync'],
+    ['GET', '/api/admin/users'],
+    ['POST', '/api/admin/users/reset-password'],
+    ['POST', '/api/admin/users/toggle-admin'],
+    ['POST', '/api/admin/users/delete'],
   ];
   for (const [method, routePath] of unauthRoutes) {
     const r = await honoApp.request(`https://app.example${routePath}`, {
@@ -613,6 +733,194 @@ console.log('=== [4/5] Running Backend Differential Sync (/api/sync) & Soft-Dele
 }
 console.log('PASS: Differential sync, idempotency, LWW, duplicate conflict, and soft delete verified.');
 
+console.log('=== [4.5/5] Running Admin Debug Access & Password Reset Tests ===');
+{
+  // Non-admin user receives 403 on all /api/admin/* endpoints
+  for (const [method, routePath] of [
+    ['GET', '/api/admin/users'],
+    ['POST', '/api/admin/users/reset-password'],
+    ['POST', '/api/admin/users/toggle-admin'],
+    ['POST', '/api/admin/users/delete'],
+  ]) {
+    const r = await honoApp.request(`https://app.example${routePath}`, {
+      method,
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${aliceToken}`,
+        'CF-Connecting-IP': '203.0.113.60',
+      },
+      body: method === 'GET' ? undefined : JSON.stringify({ targetUserId: 'any' }),
+    }, { DB: db, JWT_SECRET: STRONG_SECRET });
+    assert.equal(r.status, 403, `Non-admin must get 403 on ${method} ${routePath}`);
+  }
+
+  // Seed initial admin user (ryoma) using legacy SHA-256 so login also verifies PBKDF2 upgrade
+  const ADMIN_ID = '743205f7-aff1-44e5-b8a3-9f4e6fef4992';
+  const adminSha = crypto.createHash('sha256').update('admin-secret-99').digest('hex');
+  db.users.set(ADMIN_ID, {
+    id: ADMIN_ID,
+    username: 'ryoma',
+    password_hash: adminSha,
+    is_admin: 0,
+    plain_password: null,
+    plain_password_expires_at: null,
+    created_at: '2026-08-05 04:42:32',
+  });
+
+  const adminLoginRes = await honoApp.request('https://app.example/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.61' },
+    body: JSON.stringify({ username: 'ryoma', password: 'admin-secret-99' }),
+  }, { DB: db, JWT_SECRET: STRONG_SECRET });
+  assert.equal(adminLoginRes.status, 200);
+  const adminLoginJson = await adminLoginRes.json();
+  assert.equal(adminLoginJson.user.is_admin, true);
+  const adminToken = adminLoginJson.token;
+
+  // Register disposable user charlie and create an item for him
+  const charlieRegRes = await honoApp.request('https://app.example/api/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.62' },
+    body: JSON.stringify({ username: 'charlie', password: 'charlie-init-pw' }),
+  }, { DB: db, JWT_SECRET: STRONG_SECRET });
+  assert.equal(charlieRegRes.status, 200);
+  const charlieData = await charlieRegRes.json();
+  assert.equal(charlieData.user.is_admin, false);
+  const charlieId = charlieData.user.id;
+  let charlieToken = charlieData.token;
+
+  const charlieItemRes = await honoApp.request('https://app.example/api/items', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${charlieToken}`,
+      'CF-Connecting-IP': '203.0.113.62',
+    },
+    body: JSON.stringify({ topic: 'Charlie Topic' }),
+  }, { DB: db, JWT_SECRET: STRONG_SECRET });
+  assert.equal(charlieItemRes.status, 201);
+
+  // Admin lists users (must not expose password_hash)
+  const listRes1 = await honoApp.request('https://app.example/api/admin/users', {
+    headers: { 'Authorization': `Bearer ${adminToken}`, 'CF-Connecting-IP': '203.0.113.63' },
+  }, { DB: db, JWT_SECRET: STRONG_SECRET });
+  assert.equal(listRes1.status, 200);
+  const listJson1 = await listRes1.json();
+  assert.equal(listJson1.success, true);
+  assert.ok(listJson1.users.some(u => u.id === ADMIN_ID && u.is_admin === true));
+  assert.ok(listJson1.users.every(u => u.password_hash === undefined));
+
+  // Admin resets charlie's password -> temp_password appears, charlie's old JWT becomes invalid (401)
+  const resetRes = await honoApp.request('https://app.example/api/admin/users/reset-password', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${adminToken}`,
+      'CF-Connecting-IP': '203.0.113.64',
+    },
+    body: JSON.stringify({ targetUserId: charlieId, newPassword: 'temp-reset-pw-123' }),
+  }, { DB: db, JWT_SECRET: STRONG_SECRET });
+  assert.equal(resetRes.status, 200);
+  const resetJson = await resetRes.json();
+  assert.equal(resetJson.password, 'temp-reset-pw-123');
+
+  const listRes2 = await honoApp.request('https://app.example/api/admin/users', {
+    headers: { 'Authorization': `Bearer ${adminToken}`, 'CF-Connecting-IP': '203.0.113.64' },
+  }, { DB: db, JWT_SECRET: STRONG_SECRET });
+  const charlieEntry2 = (await listRes2.json()).users.find(u => u.id === charlieId);
+  assert.equal(charlieEntry2.temp_password, 'temp-reset-pw-123');
+
+  const oldTokenCheck = await honoApp.request('https://app.example/api/items', {
+    headers: { 'Authorization': `Bearer ${charlieToken}`, 'CF-Connecting-IP': '203.0.113.65' },
+  }, { DB: db, JWT_SECRET: STRONG_SECRET });
+  assert.equal(oldTokenCheck.status, 401);
+
+  // Charlie logs in with temporary password -> temp_password is automatically cleared
+  const charlieRelogin = await honoApp.request('https://app.example/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.66' },
+    body: JSON.stringify({ username: 'charlie', password: 'temp-reset-pw-123' }),
+  }, { DB: db, JWT_SECRET: STRONG_SECRET });
+  assert.equal(charlieRelogin.status, 200);
+
+  const listRes3 = await honoApp.request('https://app.example/api/admin/users', {
+    headers: { 'Authorization': `Bearer ${adminToken}`, 'CF-Connecting-IP': '203.0.113.66' },
+  }, { DB: db, JWT_SECRET: STRONG_SECRET });
+  const charlieEntry3 = (await listRes3.json()).users.find(u => u.id === charlieId);
+  assert.equal(charlieEntry3.temp_password, null);
+
+  // Toggle admin ON -> delete blocked with 400 -> Toggle admin OFF -> delete succeeds with 200
+  const toggleOnRes = await honoApp.request('https://app.example/api/admin/users/toggle-admin', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${adminToken}`,
+      'CF-Connecting-IP': '203.0.113.67',
+    },
+    body: JSON.stringify({ targetUserId: charlieId, makeAdmin: true }),
+  }, { DB: db, JWT_SECRET: STRONG_SECRET });
+  assert.equal(toggleOnRes.status, 200);
+
+  const blockedDeleteRes = await honoApp.request('https://app.example/api/admin/users/delete', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${adminToken}`,
+      'CF-Connecting-IP': '203.0.113.67',
+    },
+    body: JSON.stringify({ targetUserId: charlieId }),
+  }, { DB: db, JWT_SECRET: STRONG_SECRET });
+  assert.equal(blockedDeleteRes.status, 400);
+
+  const toggleOffRes = await honoApp.request('https://app.example/api/admin/users/toggle-admin', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${adminToken}`,
+      'CF-Connecting-IP': '203.0.113.67',
+    },
+    body: JSON.stringify({ targetUserId: charlieId, makeAdmin: false }),
+  }, { DB: db, JWT_SECRET: STRONG_SECRET });
+  assert.equal(toggleOffRes.status, 200);
+
+  const okDeleteRes = await honoApp.request('https://app.example/api/admin/users/delete', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${adminToken}`,
+      'CF-Connecting-IP': '203.0.113.67',
+    },
+    body: JSON.stringify({ targetUserId: charlieId }),
+  }, { DB: db, JWT_SECRET: STRONG_SECRET });
+  assert.equal(okDeleteRes.status, 200);
+  assert.equal(db.users.has(charlieId), false);
+  assert.equal([...db.items.values()].some(it => it.user_id === charlieId), false);
+
+  // Initial admin / self protection checks
+  const selfDemoteRes = await honoApp.request('https://app.example/api/admin/users/toggle-admin', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${adminToken}`,
+      'CF-Connecting-IP': '203.0.113.68',
+    },
+    body: JSON.stringify({ targetUserId: ADMIN_ID, makeAdmin: false }),
+  }, { DB: db, JWT_SECRET: STRONG_SECRET });
+  assert.equal(selfDemoteRes.status, 400);
+
+  const selfDeleteRes = await honoApp.request('https://app.example/api/admin/users/delete', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${adminToken}`,
+      'CF-Connecting-IP': '203.0.113.68',
+    },
+    body: JSON.stringify({ targetUserId: ADMIN_ID }),
+  }, { DB: db, JWT_SECRET: STRONG_SECRET });
+  assert.equal(selfDeleteRes.status, 400);
+}
+console.log('PASS: Admin-only API authorization, password reset + auto-hash, admin toggle & delete protection verified.');
+
 console.log('=== [5/5] Running Client OfflineStore & Outbox Compaction Verification ===');
 {
   const lsBacking = new Map();
@@ -633,7 +941,12 @@ console.log('=== [5/5] Running Client OfflineStore & Outbox Compaction Verificat
 
   const user = { id: 'u-offline-1', username: 'ryoma' };
   store.setCachedUser(user);
-  assert.deepEqual(JSON.parse(JSON.stringify(store.getCachedUser())), { id: 'u-offline-1', username: 'ryoma', created_at: null });
+  assert.deepEqual(JSON.parse(JSON.stringify(store.getCachedUser())), {
+    id: 'u-offline-1',
+    username: 'ryoma',
+    is_admin: false,
+    created_at: null,
+  });
 
   const itemA = 'item-a';
   await store.saveUserState(user.id, { user, items: [{ id: itemA, topic: 'T1' }], last_synced_at: null });

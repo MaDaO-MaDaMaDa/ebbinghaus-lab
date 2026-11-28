@@ -745,6 +745,24 @@
             </div>
           </div>
 
+          <!-- Admin User Management (Only visible to admin accounts) -->
+          <div id="debug-admin-user-section" class="hidden p-4 border border-lab-cyan/40 bg-lab-bg rounded space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm font-bold text-lab-cyan font-mono-lab flex items-center gap-2">
+                <span>👤</span>
+                <span>登録アカウント管理 (管理者専用)</span>
+              </h3>
+              <button type="button" id="btn-debug-refresh-users" onclick="fetchAndRenderDebugUsers()"
+                class="bg-lab-panel border border-lab-border hover:border-lab-cyan text-lab-muted hover:text-white font-bold text-xs px-3 py-1.5 rounded transition whitespace-nowrap">
+                🔄 更新
+              </button>
+            </div>
+            <p class="text-[11px] text-lab-muted leading-relaxed">
+              ※「PW再設定」で発行した仮PWは24時間有効で、本人がログインした時点で自動的にハッシュ値のみへ移行・消去されます。管理者フラグ付きアカウントは誤削除防止のため削除ロックされます。
+            </p>
+            <div id="debug-user-list-container" class="space-y-2.5 max-h-96 overflow-y-auto pr-1"></div>
+          </div>
+
           <!-- Clear LocalStorage -->
           <div class="p-4 border border-lab-border bg-lab-bg rounded flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div>
@@ -1495,6 +1513,10 @@
     let isRegisterMode = false;
     let userToken = localStorage.getItem('ebbinghaus_token') || null;
     let currentUser = null;
+    const ADMIN_DEBUG_USER_ID = '743205f7-aff1-44e5-b8a3-9f4e6fef4992';
+    let isDebugModeOpen = false;
+    let debugUsersLoadedOnce = false;
+    let customModalHideTimer = null;
     let nextReviewTimer = null;
     let syncStatusMode = navigator.onLine === false ? 'offline' : 'online';
     let isSyncing = false;
@@ -2026,6 +2048,15 @@
           OfflineStore.setCachedUser(data.user);
           document.getElementById('header-username').innerText = currentUser.username;
           document.getElementById('account-username').innerText = currentUser.username;
+          if (!isCurrentUserAdmin()) {
+            if (isDebugModeOpen || currentView === 'debug') {
+              closeDebugMode();
+            } else {
+              updateDebugAdminSection(false);
+            }
+          } else if (isDebugModeOpen) {
+            updateDebugAdminSection(false);
+          }
         }
         await syncWithServer({ reason: 'startup' });
       } catch (e) {
@@ -2106,6 +2137,19 @@
     }
 
     function showAuthScreen() {
+      isDebugModeOpen = false;
+      debugUsersLoadedOnce = false;
+      const mobTab = document.getElementById('mob-tab-debug');
+      if (mobTab) {
+        mobTab.classList.add('hidden');
+        mobTab.classList.remove('flex');
+      }
+      const desktopTab = document.getElementById('tab-debug');
+      if (desktopTab) {
+        desktopTab.classList.add('hidden');
+      }
+      updateDebugAdminSection(false);
+
       document.getElementById('view-auth').classList.remove('hidden');
       document.getElementById('mobile-nav').classList.add('hidden');
       document.getElementById('mobile-nav').classList.remove('flex');
@@ -2184,6 +2228,8 @@
       localStorage.removeItem('ebbinghaus_token');
       userToken = null;
       currentUser = null;
+      isDebugModeOpen = false;
+      debugUsersLoadedOnce = false;
       itemsState = [];
       dueItemsState = [];
       outboxState = [];
@@ -2242,6 +2288,10 @@
 
     function switchView(viewName) {
       if (currentView === 'auth' && viewName !== 'auth') return;
+      if (viewName === 'debug' && (!isCurrentUserAdmin() || !isDebugModeOpen)) {
+        switchView('dashboard');
+        return;
+      }
       currentView = viewName;
       ['dashboard', 'history', 'reviews', 'account', 'debug'].forEach(v => {
         const el = document.getElementById('view-' + v);
@@ -2291,6 +2341,9 @@
         }
         updateQuietHoursUI();
       }
+      if (viewName === 'debug') {
+        updateDebugAdminSection(false);
+      }
       updateSyncStatusUI();
     }
 
@@ -2306,9 +2359,24 @@
       }
     }
 
+    function isCurrentUserAdmin() {
+      return Boolean(
+        currentUser &&
+        (currentUser.is_admin === true || currentUser.is_admin === 1 || currentUser.id === ADMIN_DEBUG_USER_ID)
+      );
+    }
+
+    function isDebugAdminUser() {
+      return Boolean(isDebugModeOpen && isCurrentUserAdmin());
+    }
+
     let headerClickCount = 0;
     let headerClickTimer = null;
     function handleHeaderClick() {
+      if (!isCurrentUserAdmin()) {
+        headerClickCount = 0;
+        return;
+      }
       headerClickCount++;
       if (headerClickTimer) clearTimeout(headerClickTimer);
       headerClickTimer = setTimeout(() => { headerClickCount = 0; }, 3000);
@@ -2320,6 +2388,7 @@
     }
 
     function showDebugLoginModal() {
+      if (!isCurrentUserAdmin()) return;
       const container = createEl('div', { className: 'space-y-3' });
       const label = createEl('p', {
         className: 'text-xs text-lab-muted',
@@ -2334,6 +2403,7 @@
       container.appendChild(input);
 
       const unlockAction = async () => {
+        if (!isCurrentUserAdmin()) return;
         const val = input.value || '';
         const hashBuf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('ebbinghaus-debug-salt:' + val));
         const hex = Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, '0')).join('');
@@ -2341,6 +2411,7 @@
         const EXPECTED_HASH = '74b8a7c9fad02d6ca953e6ef9bfa18b395b0ab7801051262d8da503712b42c1f';
 
         if (hex === EXPECTED_HASH) {
+          isDebugModeOpen = true;
           const mobTab = document.getElementById('mob-tab-debug');
           if (mobTab) {
             mobTab.classList.remove('hidden');
@@ -2352,6 +2423,7 @@
           }
           showToast('Debug mode unlocked');
           switchView('debug');
+          updateDebugAdminSection(true);
         } else {
           showToast('ACCESS_DENIED: パスワードが違います');
         }
@@ -2376,6 +2448,8 @@
     }
 
     function closeDebugMode() {
+      isDebugModeOpen = false;
+      debugUsersLoadedOnce = false;
       const mobTab = document.getElementById('mob-tab-debug');
       if (mobTab) {
         mobTab.classList.add('hidden');
@@ -2385,7 +2459,406 @@
       if (desktopTab) {
         desktopTab.classList.add('hidden');
       }
-      switchView('dashboard');
+      updateDebugAdminSection(false);
+      if (currentView !== 'auth') {
+        switchView('dashboard');
+      }
+    }
+
+    function updateDebugAdminSection(forceRefresh = false) {
+      const section = document.getElementById('debug-admin-user-section');
+      const listContainer = document.getElementById('debug-user-list-container');
+      if (!section || !listContainer) return;
+
+      if (!isDebugAdminUser()) {
+        section.classList.add('hidden');
+        listContainer.replaceChildren();
+        debugUsersLoadedOnce = false;
+        return;
+      }
+
+      section.classList.remove('hidden');
+      if (forceRefresh || !debugUsersLoadedOnce) {
+        fetchAndRenderDebugUsers();
+      }
+    }
+
+    async function copyDebugTextWithFeedback(btn, text, originalLabel) {
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          await navigator.clipboard.writeText(text);
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '✅ コピー済';
+        setTimeout(() => {
+          btn.textContent = originalLabel;
+        }, 1500);
+      } catch (e) {
+        showToast('コピーに失敗しました');
+      }
+    }
+
+    async function fetchAndRenderDebugUsers() {
+      const listContainer = document.getElementById('debug-user-list-container');
+      const refreshBtn = document.getElementById('btn-debug-refresh-users');
+      if (!listContainer) return;
+
+      if (!isDebugAdminUser() || !userToken) {
+        listContainer.replaceChildren();
+        return;
+      }
+
+      debugUsersLoadedOnce = true;
+      if (refreshBtn) refreshBtn.disabled = true;
+      listContainer.replaceChildren(
+        createEl('div', { className: 'text-xs text-lab-muted font-mono-lab py-2', text: '読み込み中...' })
+      );
+
+      try {
+        const res = await fetch('/api/admin/users', {
+          method: 'GET',
+          headers: { 'Authorization': 'Bearer ' + userToken }
+        });
+
+        if (!isDebugAdminUser()) {
+          listContainer.replaceChildren();
+          return;
+        }
+
+        const data = await safeParseJson(res).catch(() => ({}));
+        if (!res.ok) {
+          listContainer.replaceChildren(
+            createEl('div', {
+              className: 'text-xs text-lab-red font-mono-lab py-2',
+              text: data.error ? `取得失敗: ${data.error}` : `取得失敗 (${res.status})`
+            })
+          );
+          return;
+        }
+
+        const users = Array.isArray(data.users) ? data.users : [];
+        if (users.length === 0) {
+          listContainer.replaceChildren(
+            createEl('div', { className: 'text-xs text-lab-muted py-2', text: '登録ユーザーがいません。' })
+          );
+          return;
+        }
+
+        const frag = document.createDocumentFragment();
+        users.forEach((u) => {
+          const isAdminAccount = Boolean(u.is_admin || u.id === ADMIN_DEBUG_USER_ID);
+          const card = createEl('div', {
+            className: `p-3 rounded border ${isAdminAccount ? 'border-lab-cyan/60 bg-lab-cyan/5' : 'border-lab-border bg-lab-panel/70'} space-y-2 text-xs`
+          });
+
+          const headerChildren = [
+            createEl('div', { className: 'flex items-center gap-1.5 flex-wrap min-w-0' }, [
+              createEl('strong', { className: 'text-white font-bold break-all', text: u.username || '(未設定)' }),
+              isAdminAccount
+                ? createEl('span', { className: 'text-[10px] font-bold text-lab-cyan bg-lab-cyan/10 border border-lab-cyan/40 px-1.5 py-0.5 rounded font-mono-lab', text: '👑 管理者' })
+                : null
+            ]),
+            createEl('span', {
+              className: 'text-[10px] text-lab-muted font-mono-lab shrink-0',
+              text: u.created_at ? formatDisplayDateTime(u.created_at) : '-'
+            })
+          ];
+          card.appendChild(createEl('div', { className: 'flex items-center justify-between gap-2' }, headerChildren));
+
+          const idRow = createEl('div', { className: 'flex items-center justify-between gap-2 text-[11px] text-lab-muted' }, [
+            createEl('span', { className: 'truncate font-mono-lab', text: `ID: ${u.id || ''}` }),
+            u.id
+              ? createEl('button', {
+                  type: 'button',
+                  className: 'px-2 py-0.5 text-[10px] bg-lab-panel border border-lab-border hover:border-lab-cyan text-lab-muted hover:text-white rounded shrink-0 transition',
+                  text: '📋 コピー',
+                  onClick: (e) => copyDebugTextWithFeedback(e.currentTarget, u.id, '📋 コピー')
+                })
+              : null
+          ]);
+          card.appendChild(idRow);
+
+          const pwRow = createEl('div', { className: 'flex items-center justify-between gap-2 text-[11px]' });
+          const pwLabelWrap = createEl('div', { className: 'flex items-center gap-1.5 min-w-0 flex-wrap' }, [
+            createEl('span', { className: 'text-lab-muted shrink-0', text: 'PW:' }),
+            u.temp_password
+              ? createEl('span', {
+                  className: 'font-mono-lab font-bold text-lab-yellow break-all',
+                  text: `[再設定PW・未ログイン] ${u.temp_password}`
+                })
+              : createEl('span', { className: 'text-lab-muted/80 font-mono-lab', text: '🔒 ハッシュ化済' })
+          ]);
+          pwRow.appendChild(pwLabelWrap);
+          if (u.temp_password) {
+            const copyPwBtn = createEl('button', {
+              type: 'button',
+              className: 'px-2 py-0.5 text-[10px] bg-lab-yellow/10 border border-lab-yellow/50 hover:bg-lab-yellow hover:text-black text-lab-yellow font-bold rounded shrink-0 transition',
+              text: '📋 コピー',
+              onClick: (e) => copyDebugTextWithFeedback(e.currentTarget, u.temp_password, '📋 コピー')
+            });
+            pwRow.appendChild(copyPwBtn);
+          }
+          card.appendChild(pwRow);
+
+          const actionsRow = createEl('div', { className: 'flex flex-wrap justify-end gap-2 pt-1.5 border-t border-lab-border/40' });
+          actionsRow.appendChild(createEl('button', {
+            type: 'button',
+            className: 'px-2.5 py-1 text-[11px] font-bold bg-lab-panel border border-lab-cyan/60 hover:bg-lab-cyan hover:text-black text-lab-cyan rounded transition',
+            text: '🔑 PW再設定',
+            onClick: () => promptAdminResetUserPassword(u)
+          }));
+
+          if (u.id !== ADMIN_DEBUG_USER_ID && (!currentUser || u.id !== currentUser.id)) {
+            actionsRow.appendChild(createEl('button', {
+              type: 'button',
+              className: 'px-2.5 py-1 text-[11px] font-bold bg-lab-panel border border-lab-border hover:border-lab-cyan text-white rounded transition',
+              text: isAdminAccount ? '👑 管理者解除' : '👑 管理者ON',
+              onClick: () => toggleAdminFlagForUser(u)
+            }));
+          }
+
+          if (isAdminAccount) {
+            const lockedBtn = createEl('button', {
+              type: 'button',
+              className: 'px-2.5 py-1 text-[11px] font-bold bg-lab-panel border border-lab-border text-lab-muted opacity-60 cursor-not-allowed rounded',
+              text: '🛡 管理者保護 (削除不可)'
+            });
+            lockedBtn.disabled = true;
+            actionsRow.appendChild(lockedBtn);
+          } else {
+            actionsRow.appendChild(createEl('button', {
+              type: 'button',
+              className: 'px-2.5 py-1 text-[11px] font-bold bg-lab-red/15 border border-lab-red/60 hover:bg-lab-red hover:text-white text-lab-red rounded transition',
+              text: '🗑 削除',
+              onClick: () => confirmAndDeleteUserAccount(u)
+            }));
+          }
+
+          card.appendChild(actionsRow);
+          frag.appendChild(card);
+        });
+
+        listContainer.replaceChildren(frag);
+      } catch (err) {
+        if (isDebugAdminUser()) {
+          listContainer.replaceChildren(
+            createEl('div', {
+              className: 'text-xs text-lab-red py-2',
+              text: '通信エラーによりユーザー一覧を取得できませんでした。'
+            })
+          );
+        }
+      } finally {
+        if (refreshBtn) refreshBtn.disabled = false;
+      }
+    }
+
+    function promptAdminResetUserPassword(targetUser) {
+      if (!isDebugAdminUser() || !userToken || !targetUser || !targetUser.id) return;
+
+      const label = targetUser.username || targetUser.id;
+      const container = createEl('div', { className: 'space-y-3' });
+      container.appendChild(createEl('p', {
+        className: 'text-xs text-lab-muted leading-relaxed',
+        text: `${label} の新しい仮パスワードを入力してください（8〜128文字）。\n発行後は既存セッションが失効し、本人がログインすると自動的にハッシュ化のみへ移行します。`
+      }));
+      const input = createEl('input', {
+        type: 'text',
+        className: 'w-full bg-lab-bg border border-lab-cyan rounded p-2 text-white font-bold font-mono-lab focus:outline-none text-sm',
+      });
+      input.autocomplete = 'off';
+      input.placeholder = '8文字以上の新しい仮パスワード';
+      input.maxLength = 128;
+      container.appendChild(input);
+
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const confirmBtn = document.querySelector('#custom-modal-buttons button:last-child');
+          if (confirmBtn) confirmBtn.click();
+        }
+      });
+
+      showCustomModal({
+        title: '🔑 仮パスワード再設定',
+        messageNode: container,
+        confirmText: '再設定する',
+        cancelText: 'キャンセル',
+        onConfirm: async () => {
+          const newPassword = input.value || '';
+          if (newPassword.length < 8 || newPassword.length > 128) {
+            showCustomModal({
+              title: '入力エラー',
+              message: 'パスワードは8文字以上128文字以下で入力してください。',
+              confirmText: 'OK'
+            });
+            return;
+          }
+          try {
+            const res = await fetch('/api/admin/users/reset-password', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + userToken
+              },
+              body: JSON.stringify({
+                targetUserId: targetUser.id,
+                newPassword
+              })
+            });
+            const data = await safeParseJson(res).catch(() => ({}));
+            if (!res.ok) {
+              showCustomModal({
+                title: '再設定失敗',
+                message: data.error ? `再設定失敗: ${data.error}` : `再設定に失敗しました (${res.status})`,
+                confirmText: 'OK'
+              });
+              return;
+            }
+            if (data.token && currentUser && targetUser.id === currentUser.id) {
+              localStorage.setItem('ebbinghaus_token', data.token);
+              userToken = data.token;
+            }
+            const doneNode = createEl('div', { className: 'space-y-3' }, [
+              createEl('p', {
+                className: 'text-xs text-lab-muted leading-relaxed whitespace-pre-line',
+                text: `${label} の仮パスワードを再設定しました。\n※24時間有効。本人がログインすると自動的にハッシュ値のみへ移行します。`
+              }),
+              createEl('div', { className: 'p-2.5 bg-lab-bg border border-lab-yellow/50 rounded flex items-center justify-between gap-2' }, [
+                createEl('code', { className: 'font-mono-lab text-xs font-bold text-lab-yellow break-all', text: newPassword }),
+                createEl('button', {
+                  type: 'button',
+                  className: 'px-2.5 py-1 text-[11px] font-bold bg-lab-yellow/15 border border-lab-yellow/60 hover:bg-lab-yellow hover:text-black text-lab-yellow rounded shrink-0 transition',
+                  text: '📋 コピー',
+                  onClick: (e) => copyDebugTextWithFeedback(e.currentTarget, newPassword, '📋 コピー')
+                })
+              ])
+            ]);
+            showCustomModal({
+              title: '仮パスワード再設定完了',
+              messageNode: doneNode,
+              confirmText: '閉じる'
+            });
+            await fetchAndRenderDebugUsers();
+          } catch (err) {
+            showCustomModal({
+              title: '通信エラー',
+              message: '通信エラーによりパスワード再設定に失敗しました。',
+              confirmText: 'OK'
+            });
+          }
+        }
+      });
+      setTimeout(() => input.focus(), 100);
+    }
+
+    function toggleAdminFlagForUser(targetUser) {
+      if (!isDebugAdminUser() || !userToken || !targetUser || !targetUser.id) return;
+      const makeAdmin = !targetUser.is_admin;
+      const label = targetUser.username || targetUser.id;
+      const msg = makeAdmin
+        ? `「${label}」に管理者フラグを付与しますか？\n（付与後は削除保護され、デバッグモードで他ユーザー情報にアクセス可能になります）`
+        : `「${label}」の管理者フラグを解除しますか？`;
+
+      showCustomModal({
+        title: '管理者フラグ変更確認',
+        message: msg,
+        confirmText: makeAdmin ? '付与する' : '解除する',
+        cancelText: 'キャンセル',
+        onConfirm: async () => {
+          try {
+            const res = await fetch('/api/admin/users/toggle-admin', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + userToken
+              },
+              body: JSON.stringify({
+                targetUserId: targetUser.id,
+                makeAdmin
+              })
+            });
+            const data = await safeParseJson(res).catch(() => ({}));
+            if (!res.ok) {
+              showCustomModal({
+                title: '更新失敗',
+                message: data.error ? `更新失敗: ${data.error}` : `更新に失敗しました (${res.status})`,
+                confirmText: 'OK'
+              });
+              return;
+            }
+            showToast(makeAdmin ? `「${label}」を管理者に設定しました` : `「${label}」の管理者フラグを解除しました`);
+            await fetchAndRenderDebugUsers();
+          } catch (err) {
+            showCustomModal({
+              title: '通信エラー',
+              message: '通信エラーにより管理者フラグの更新に失敗しました。',
+              confirmText: 'OK'
+            });
+          }
+        }
+      });
+    }
+
+    function confirmAndDeleteUserAccount(targetUser) {
+      if (!isDebugAdminUser() || !userToken || !targetUser || !targetUser.id) return;
+      if (targetUser.is_admin || targetUser.id === ADMIN_DEBUG_USER_ID) {
+        showCustomModal({
+          title: '削除保護',
+          message: '管理者フラグが付与されているアカウントは削除できません。',
+          confirmText: 'OK'
+        });
+        return;
+      }
+
+      const label = targetUser.username || targetUser.id;
+      const msg = `本当に「${label}」(${targetUser.id}) のアカウントを削除しますか？\n学習記録・同期ログ・通知購読などの全データが完全に削除され、元に戻せません。`;
+
+      showCustomModal({
+        title: 'アカウント完全削除の確認',
+        message: msg,
+        confirmText: '削除',
+        cancelText: 'キャンセル',
+        onConfirm: async () => {
+          try {
+            const res = await fetch('/api/admin/users/delete', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + userToken
+              },
+              body: JSON.stringify({
+                targetUserId: targetUser.id
+              })
+            });
+            const data = await safeParseJson(res).catch(() => ({}));
+            if (!res.ok) {
+              showCustomModal({
+                title: '削除失敗',
+                message: data.error ? `削除失敗: ${data.error}` : `削除に失敗しました (${res.status})`,
+                confirmText: 'OK'
+              });
+              return;
+            }
+            showToast(`アカウント「${label}」を削除しました`);
+            await fetchAndRenderDebugUsers();
+          } catch (err) {
+            showCustomModal({
+              title: '通信エラー',
+              message: '通信エラーによりアカウント削除に失敗しました。',
+              confirmText: 'OK'
+            });
+          }
+        }
+      });
     }
 
     async function testReviewNotification(delaySeconds = 0) {
@@ -3454,10 +3927,18 @@
 
       buttonsEl.replaceChildren();
 
+      if (customModalHideTimer) {
+        clearTimeout(customModalHideTimer);
+        customModalHideTimer = null;
+      }
+
       const closeModal = () => {
         modal.classList.remove('opacity-100');
         document.getElementById('custom-modal-content').classList.remove('scale-100');
-        setTimeout(() => modal.classList.add('hidden'), 300);
+        customModalHideTimer = setTimeout(() => {
+          modal.classList.add('hidden');
+          customModalHideTimer = null;
+        }, 300);
       };
 
       if (cancelText) {

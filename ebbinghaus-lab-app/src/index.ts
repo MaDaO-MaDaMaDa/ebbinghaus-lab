@@ -38,6 +38,9 @@ type User = {
   id: string;
   username: string;
   password_hash: string;
+  is_admin?: number | null;
+  plain_password?: string | null;
+  plain_password_expires_at?: number | null;
   created_at: string;
 };
 
@@ -93,6 +96,30 @@ const SYNC_OPS_TTL_DAYS = 30;
 const MAX_RATE_LIMIT_ENTRIES = 2000;
 const MAX_FUTURE_SKEW_MS = 5 * 60 * 1000;
 const MAX_PAST_SKEW_MS = 365 * 24 * 60 * 60 * 1000;
+const ADMIN_DEBUG_USER_ID = '743205f7-aff1-44e5-b8a3-9f4e6fef4992';
+const TEMP_PASSWORD_TTL_MS = 24 * 60 * 60 * 1000;
+const ensuredAdminDbs = new WeakSet<object>();
+
+async function ensureAdminColumns(db: D1Database): Promise<void> {
+  if (ensuredAdminDbs.has(db)) return;
+  try {
+    await db.prepare('ALTER TABLE users ADD COLUMN plain_password TEXT').run();
+  } catch {}
+  try {
+    await db.prepare('ALTER TABLE users ADD COLUMN plain_password_expires_at INTEGER').run();
+  } catch {}
+  try {
+    await db.prepare('ALTER TABLE users ADD COLUMN is_admin INTEGER DEFAULT 0').run();
+  } catch {}
+  try {
+    await db.prepare('UPDATE users SET is_admin = 1 WHERE id = ?').bind(ADMIN_DEBUG_USER_ID).run();
+  } catch {}
+  ensuredAdminDbs.add(db);
+}
+
+function isUserAdminRecord(user: { id: string; is_admin?: number | null } | null | undefined): boolean {
+  return Boolean(user && (user.is_admin === 1 || user.id === ADMIN_DEBUG_USER_ID));
+}
 
 const CSP_HEADER_VALUE =
   "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://ebbinghaus-lab-app.ryomawatanabe-0921.workers.dev http://127.0.0.1:8787 http://localhost:8787; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'";
@@ -463,6 +490,7 @@ async function getActiveItemCount(db: D1Database, userId: string): Promise<numbe
 
 async function requireAuth(c: Context<{ Bindings: Bindings; Variables: AppVariables }>, next: Next) {
   checkDbBinding(c);
+  await ensureAdminColumns(c.env.DB);
   const authHeader = c.req.header('Authorization');
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return c.json({ error: '認証が必要です' }, 401);
@@ -485,7 +513,7 @@ async function requireAuth(c: Context<{ Bindings: Bindings; Variables: AppVariab
   }
 
   const user = await c.env.DB.prepare(
-    'SELECT id, username, password_hash, created_at FROM users WHERE id = ?'
+    'SELECT id, username, password_hash, created_at, is_admin FROM users WHERE id = ?'
   ).bind(payload.id).first<User>();
 
   if (!user) {
@@ -499,6 +527,18 @@ async function requireAuth(c: Context<{ Bindings: Bindings; Variables: AppVariab
 
   c.set('userId', user.id);
   c.set('userRecord', user);
+  await next();
+}
+
+async function requireAdmin(c: Context<{ Bindings: Bindings; Variables: AppVariables }>, next: Next) {
+  const user = c.get('userRecord');
+  const rl = checkRateLimit(c, 'admin', 30, 60_000, user.id);
+  if (!rl.allowed) {
+    return rateLimitExceeded(c, '管理APIのリクエスト上限を超えました。しばらく待ってから再試行してください', rl.retryAfterSec);
+  }
+  if (!isUserAdminRecord(user)) {
+    return c.json({ error: 'Forbidden' }, 403);
+  }
   await next();
 }
 
@@ -531,6 +571,7 @@ app.post('/api/auth/register', async (c) => {
     return c.json({ error: `パスワードは${MIN_PASSWORD_LEN}文字以上${MAX_PASSWORD_LEN}文字以内で設定してください` }, 400);
   }
 
+  await ensureAdminColumns(c.env.DB);
   const existing = await c.env.DB.prepare('SELECT id FROM users WHERE username = ?').bind(username).first();
   if (existing) {
     return c.json({ error: 'このユーザー名は登録できません' }, 400);
@@ -538,12 +579,14 @@ app.post('/api/auth/register', async (c) => {
 
   const id = crypto.randomUUID();
   const passHash = await hashPasswordPBKDF2(password);
+  const isInitialAdmin = id === ADMIN_DEBUG_USER_ID ? 1 : 0;
 
-  await c.env.DB.prepare('INSERT INTO users (id, username, password_hash) VALUES (?, ?, ?)')
-    .bind(id, username, passHash).run();
+  await c.env.DB.prepare(
+    'INSERT INTO users (id, username, password_hash, is_admin, plain_password, plain_password_expires_at) VALUES (?, ?, ?, ?, NULL, NULL)'
+  ).bind(id, username, passHash, isInitialAdmin).run();
 
   const token = await issueAuthToken(id, passHash, secret);
-  return c.json({ token, username, user: { id, username } });
+  return c.json({ token, username, user: { id, username, is_admin: Boolean(isInitialAdmin) } });
 });
 
 app.post('/api/auth/login', async (c) => {
@@ -570,6 +613,7 @@ app.post('/api/auth/login', async (c) => {
     return c.json({ error: 'ユーザー名またはパスワードが正しくありません' }, 401);
   }
 
+  await ensureAdminColumns(c.env.DB);
   const user = await c.env.DB.prepare('SELECT * FROM users WHERE username = ?')
     .bind(username).first<User>();
 
@@ -587,12 +631,23 @@ app.post('/api/auth/login', async (c) => {
   let activeHash = user.password_hash;
   if (needsRehash) {
     activeHash = await hashPasswordPBKDF2(password);
-    await c.env.DB.prepare('UPDATE users SET password_hash = ? WHERE id = ?')
-      .bind(activeHash, user.id).run();
+    await c.env.DB.prepare(
+      'UPDATE users SET password_hash = ?, plain_password = NULL, plain_password_expires_at = NULL WHERE id = ?'
+    ).bind(activeHash, user.id).run();
+  } else {
+    try {
+      await c.env.DB.prepare(
+        'UPDATE users SET plain_password = NULL, plain_password_expires_at = NULL WHERE id = ?'
+      ).bind(user.id).run();
+    } catch {}
   }
 
   const token = await issueAuthToken(user.id, activeHash, secret);
-  return c.json({ token, username: user.username, user: { id: user.id, username: user.username } });
+  return c.json({
+    token,
+    username: user.username,
+    user: { id: user.id, username: user.username, is_admin: isUserAdminRecord(user) },
+  });
 });
 
 app.get('/api/auth/me', requireAuth, async (c) => {
@@ -606,6 +661,7 @@ app.get('/api/auth/me', requireAuth, async (c) => {
       id: user.id,
       username: user.username,
       created_at: user.created_at,
+      is_admin: isUserAdminRecord(user),
     },
   });
 });
@@ -641,12 +697,158 @@ app.put('/api/auth/password', requireAuth, async (c) => {
     return c.json({ error: '現在のパスワードが正しくありません' }, 401);
   }
 
+  await ensureAdminColumns(c.env.DB);
   const newHash = await hashPasswordPBKDF2(body.newPassword);
-  await c.env.DB.prepare('UPDATE users SET password_hash = ? WHERE id = ?')
-    .bind(newHash, user.id).run();
+  await c.env.DB.prepare(
+    'UPDATE users SET password_hash = ?, plain_password = NULL, plain_password_expires_at = NULL WHERE id = ?'
+  ).bind(newHash, user.id).run();
 
   const token = await issueAuthToken(user.id, newHash, secret);
   return c.json({ success: true, token });
+});
+
+// ================= ADMIN ROUTES =================
+
+app.get('/api/admin/users', requireAuth, requireAdmin, async (c) => {
+  await ensureAdminColumns(c.env.DB);
+  const now = Date.now();
+  try {
+    await c.env.DB.prepare(
+      'UPDATE users SET plain_password = NULL, plain_password_expires_at = NULL WHERE plain_password IS NOT NULL AND plain_password_expires_at IS NOT NULL AND plain_password_expires_at < ?'
+    ).bind(now).run();
+  } catch {}
+
+  const { results } = await c.env.DB.prepare(
+    'SELECT id, username, created_at, is_admin, plain_password, plain_password_expires_at, password_hash FROM users ORDER BY created_at ASC'
+  ).all<User>();
+
+  const users = (results || []).map((u) => {
+    const exp = u.plain_password_expires_at !== null && u.plain_password_expires_at !== undefined
+      ? Number(u.plain_password_expires_at)
+      : null;
+    const isExpired = exp !== null && exp < now;
+    return {
+      id: u.id,
+      username: u.username,
+      created_at: u.created_at,
+      is_admin: isUserAdminRecord(u),
+      temp_password: isExpired ? null : (u.plain_password || null),
+      temp_password_expires_at: isExpired ? null : exp,
+      hasPasswordHash: Boolean(u.password_hash),
+    };
+  });
+
+  return c.json({ success: true, users });
+});
+
+app.post('/api/admin/users/reset-password', requireAuth, requireAdmin, async (c) => {
+  const callerUser = c.get('userRecord');
+  const bodyRes = await parseJsonBody<{ targetUserId?: unknown; newPassword?: unknown }>(c, MAX_BODY_BYTES_DEFAULT);
+  if (!bodyRes.ok) {
+    return c.json({ error: bodyRes.error }, bodyRes.status);
+  }
+  const body = bodyRes.data;
+  const targetUserId = typeof body.targetUserId === 'string' ? body.targetUserId.trim() : '';
+  const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
+
+  if (!targetUserId || targetUserId.length > MAX_ID_LEN) {
+    return c.json({ error: '対象ユーザーIDが指定されていません' }, 400);
+  }
+  if (newPassword.length < MIN_PASSWORD_LEN || newPassword.length > MAX_PASSWORD_LEN) {
+    return c.json({ error: `パスワードは${MIN_PASSWORD_LEN}文字以上${MAX_PASSWORD_LEN}文字以内で設定してください` }, 400);
+  }
+
+  await ensureAdminColumns(c.env.DB);
+  const existing = await c.env.DB.prepare('SELECT id FROM users WHERE id = ?')
+    .bind(targetUserId).first<{ id: string }>();
+  if (!existing) {
+    return c.json({ error: '対象ユーザーが見つかりません' }, 404);
+  }
+
+  const newHash = await hashPasswordPBKDF2(newPassword);
+  const expiresAt = Date.now() + TEMP_PASSWORD_TTL_MS;
+  await c.env.DB.prepare(
+    'UPDATE users SET password_hash = ?, plain_password = ?, plain_password_expires_at = ? WHERE id = ?'
+  ).bind(newHash, newPassword, expiresAt, targetUserId).run();
+
+  let selfToken: string | undefined;
+  if (targetUserId === callerUser.id) {
+    selfToken = await issueAuthToken(callerUser.id, newHash, getJwtSecret(c));
+  }
+
+  return c.json({
+    success: true,
+    targetUserId,
+    password: newPassword,
+    expiresAt,
+    ...(selfToken ? { token: selfToken } : {}),
+  });
+});
+
+app.post('/api/admin/users/toggle-admin', requireAuth, requireAdmin, async (c) => {
+  const callerUserId = c.get('userId');
+  const bodyRes = await parseJsonBody<{ targetUserId?: unknown; makeAdmin?: unknown }>(c, MAX_BODY_BYTES_DEFAULT);
+  if (!bodyRes.ok) {
+    return c.json({ error: bodyRes.error }, bodyRes.status);
+  }
+  const body = bodyRes.data;
+  const targetUserId = typeof body.targetUserId === 'string' ? body.targetUserId.trim() : '';
+  const makeAdmin = Boolean(body.makeAdmin);
+
+  if (!targetUserId || targetUserId.length > MAX_ID_LEN) {
+    return c.json({ error: '対象ユーザーIDが指定されていません' }, 400);
+  }
+  if (!makeAdmin && (targetUserId === ADMIN_DEBUG_USER_ID || targetUserId === callerUserId)) {
+    return c.json({ error: '自分自身または初期管理者アカウントの管理者フラグは解除できません' }, 400);
+  }
+
+  await ensureAdminColumns(c.env.DB);
+  const existing = await c.env.DB.prepare('SELECT id FROM users WHERE id = ?')
+    .bind(targetUserId).first<{ id: string }>();
+  if (!existing) {
+    return c.json({ error: '対象ユーザーが見つかりません' }, 404);
+  }
+
+  await c.env.DB.prepare('UPDATE users SET is_admin = ? WHERE id = ?')
+    .bind(makeAdmin ? 1 : 0, targetUserId).run();
+
+  return c.json({ success: true, targetUserId, is_admin: makeAdmin });
+});
+
+app.post('/api/admin/users/delete', requireAuth, requireAdmin, async (c) => {
+  const callerUserId = c.get('userId');
+  const bodyRes = await parseJsonBody<{ targetUserId?: unknown }>(c, MAX_BODY_BYTES_DEFAULT);
+  if (!bodyRes.ok) {
+    return c.json({ error: bodyRes.error }, bodyRes.status);
+  }
+  const body = bodyRes.data;
+  const targetUserId = typeof body.targetUserId === 'string' ? body.targetUserId.trim() : '';
+
+  if (!targetUserId || targetUserId.length > MAX_ID_LEN) {
+    return c.json({ error: '対象ユーザーIDが指定されていません' }, 400);
+  }
+  if (targetUserId === callerUserId || targetUserId === ADMIN_DEBUG_USER_ID) {
+    return c.json({ error: '自分自身または初期管理者アカウントは削除できません' }, 400);
+  }
+
+  await ensureAdminColumns(c.env.DB);
+  const existing = await c.env.DB.prepare('SELECT id, is_admin FROM users WHERE id = ?')
+    .bind(targetUserId).first<{ id: string; is_admin?: number | null }>();
+  if (!existing) {
+    return c.json({ error: '対象ユーザーが見つかりません' }, 404);
+  }
+  if (existing.is_admin === 1) {
+    return c.json({ error: '管理者フラグが付与されているアカウントは削除できません。先に管理者フラグを解除してください。' }, 400);
+  }
+
+  await c.env.DB.batch([
+    c.env.DB.prepare('DELETE FROM items WHERE user_id = ?').bind(targetUserId),
+    c.env.DB.prepare('DELETE FROM sync_ops WHERE user_id = ?').bind(targetUserId),
+    c.env.DB.prepare('DELETE FROM subscriptions WHERE user_id = ?').bind(targetUserId),
+    c.env.DB.prepare('DELETE FROM users WHERE id = ?').bind(targetUserId),
+  ]);
+
+  return c.json({ success: true, deletedUserId: targetUserId });
 });
 
 // ================= ITEMS ROUTES =================
